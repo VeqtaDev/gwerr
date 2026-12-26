@@ -7,7 +7,7 @@ const liquid = (() => {
   // [sélecteur, épaisseur du bord et déviation en part du petit côté, plafond en px, flou, irisation]
   const KINDS = [
     ['.sl b,.sw b,.fd-c,.xf-r b,.seg-p,.to-p', { b: .5, d: .3, max: 20, blur: .2, chroma: .1 }],
-    ['.btn,.ib,.btn-glass,.po,.orb,.split,.pad,.lc-c,.dk span,.stp button', { b: .46, d: .36, max: 26, blur: .6, chroma: .12 }],
+    ['.btn,.ib,.btn-glass,.po,.orb,.split,.pad,.lc-c,.dk span,.stp button,.m-fr.verre', { b: .46, d: .36, max: 26, blur: .6, chroma: .12 }],
     ['.menu,.cmd,.dg-w,.toast,.pv-b,.al', { b: .3, d: .28, max: 26, blur: 7, chroma: .08 }],
     ['.glass', { b: .36, d: .3, max: 40, blur: 0, chroma: 0, panel: true }],
     ['.spl-c,.dz', { b: .36, d: .3, max: 40, blur: 1.6, chroma: 0 }],

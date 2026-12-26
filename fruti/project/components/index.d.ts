@@ -591,6 +591,81 @@ interface AvatarProps {
   status?: string;
   size?: number;
 }
+interface BuddyProps {
+  color?: number;
+  status?: string;
+  mood?: string;
+  gear?: string;
+  size?: number;
+  bpm?: number;
+  label?: string;
+  still?: boolean;
+}
+interface DisplayPictureProps {
+  name?: string;
+  status?: string;
+  picture?: string;
+  src?: string;
+  color?: number;
+  gear?: string;
+  mood?: string;
+  frame?: string;
+  size?: number;
+  badge?: boolean;
+}
+interface EmoticonProps {
+  name?: string;
+  size?: number;
+}
+interface EmoticonPickerProps {
+
+}
+interface NudgeProps {
+  label?: string;
+  target?: string;
+}
+interface WinkProps {
+  kind?: string;
+  size?: number;
+}
+interface PresenceProps {
+  name?: string;
+  status?: string;
+  text?: string;
+  color?: number;
+  gear?: string;
+  picture?: string;
+  mood?: string;
+}
+interface ProfileProps {
+  name?: string;
+  status?: string;
+  message?: string;
+  playing?: string;
+  color?: number;
+  gear?: string;
+  picture?: string;
+  frame?: string;
+}
+interface ContactListProps {
+  contacts?: any[];
+  selected?: number;
+}
+interface SignInProps {
+  label?: string;
+  name?: string;
+  status?: string;
+  color?: number;
+  gear?: string;
+  busy?: boolean;
+}
+interface ChatProps {
+  contact?: object;
+  me?: object;
+  messages?: any[];
+  typing?: boolean;
+  height?: number;
+}
 interface StylePickerProps {
   value?: string;
   label?: string;
@@ -698,6 +773,17 @@ declare namespace Fruti {
   type Wallpaper = HTMLElement & Required<WallpaperProps>;
   type Splash = HTMLElement & Required<SplashProps>;
   type Avatar = HTMLElement & Required<AvatarProps>;
+  type Buddy = HTMLElement & Required<BuddyProps>;
+  type DisplayPicture = HTMLElement & Required<DisplayPictureProps>;
+  type Emoticon = HTMLElement & Required<EmoticonProps>;
+  type EmoticonPicker = HTMLElement & Required<EmoticonPickerProps>;
+  type Nudge = HTMLElement & Required<NudgeProps>;
+  type Wink = HTMLElement & Required<WinkProps>;
+  type Presence = HTMLElement & Required<PresenceProps>;
+  type Profile = HTMLElement & Required<ProfileProps>;
+  type ContactList = HTMLElement & Required<ContactListProps>;
+  type SignIn = HTMLElement & Required<SignInProps>;
+  type Chat = HTMLElement & Required<ChatProps>;
   type StylePicker = HTMLElement & Required<StylePickerProps>;
   function toast(text: string, options?: { tone?: 'accent' | 'go' | 'warn' | 'stop'; icon?: string; action?: string; run?: () => void; time?: number }): () => void;
   function menu(items: any[], at: Element | { x: number; y: number }, focus?: boolean): Promise<void>;
@@ -805,5 +891,16 @@ interface HTMLElementTagNameMap {
   'fru-wallpaper': Fruti.Wallpaper;
   'fru-splash': Fruti.Splash;
   'fru-avatar': Fruti.Avatar;
+  'fru-buddy': Fruti.Buddy;
+  'fru-display-picture': Fruti.DisplayPicture;
+  'fru-emoticon': Fruti.Emoticon;
+  'fru-emoticon-picker': Fruti.EmoticonPicker;
+  'fru-nudge': Fruti.Nudge;
+  'fru-wink': Fruti.Wink;
+  'fru-presence': Fruti.Presence;
+  'fru-profile': Fruti.Profile;
+  'fru-contact-list': Fruti.ContactList;
+  'fru-sign-in': Fruti.SignIn;
+  'fru-chat': Fruti.Chat;
   'fru-style-picker': Fruti.StylePicker;
 }

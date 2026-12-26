@@ -1,0 +1,4 @@
+<!-- @dsCard group="Messagerie" height=480 -->
+<style>html,body{margin:0;height:100%}</style>
+<div class="fru-stage" style="position:relative"><fru-chat style="max-width:600px"></fru-chat></div>
+<script>Fruti.ready(()=>{const c=document.querySelector('fru-chat'),R=['trop bien :D','j’adore (l)','on se fait un live ce soir ? (8)','mdr :P','ok je lance l’enregistrement 8)'];let n=0;const say=f=>{setTimeout(()=>c.typing=true,500);setTimeout(f,1900)};c.addEventListener('send',()=>say(()=>c.push({from:'them',text:R[n++%R.length]})));c.addEventListener('nudge',()=>say(()=>{c.typing=false;c.nudge()}));c.addEventListener('wink',()=>say(()=>c.push({from:'them',text:'haha trop mignon :x'})))})</script>

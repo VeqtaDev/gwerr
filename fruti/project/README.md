@@ -15,7 +15,7 @@ Charge `tokens.css`, `bundle.css` et `bundle.js`, choisis un style sur la page, 
 - Les attributs s'écrivent en kebab-case, les listes en JSON. En JavaScript, écris directement la propriété : `knob.value = 40`.
 - `input` part pendant le geste, `change` à la fin. Les valeurs sont dans `event.detail`.
 - L'attribut `demo` simule un signal pour les maquettes. En production, retire-le et alimente la propriété ou la fonction `source`.
-- Un son n'est joué que par les composants jouables (pads, claviers, séquenceurs), après un geste, avec `Fruti.audio`.
+- Un son n'est joué que par les composants jouables (pads, claviers, séquenceurs) et la messagerie (wizz, carillon de présence), après un geste, avec `Fruti.audio`.
 
 ## Les sept styles
 
@@ -30,6 +30,13 @@ Charge `tokens.css`, `bundle.css` et `bundle.js`, choisis un style sur la page, 
 | `zen` | Technozen : blanc, gris bleuté, angles sages. |
 
 Un seul style par écran. Ne mélange pas leurs couleurs à la main.
+
+## Persos et messagerie
+
+- Les persos (`fru-buddy`) représentent toujours quelqu'un ou un moment d'attente. Un perso animé par zone suffit ; dans une liste, mets `still`.
+- La présence se lit à la couleur **et** au symbole : coche en ligne, barre occupé, horloge absent, croix hors ligne.
+- Le wizz et les clins d'œil interrompent : jamais déclenchés par l'application elle-même, et pas plus d'un par seconde.
+- Persos, cadres et émoticônes sont des dessins originaux de Fruti. N'y mêle pas les logos ou les images d'une messagerie existante.
 
 ## Matières
 
