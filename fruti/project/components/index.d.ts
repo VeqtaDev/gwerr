@@ -1,4 +1,19 @@
 // Types de la bibliothèque Fruti. Chaque composant est un élément HTML.
+interface GlassProps {
+  depth?: number;
+  frost?: number;
+  iridescence?: number;
+  clear?: boolean;
+}
+interface LensProps {
+  size?: number;
+  zoom?: number;
+  iridescence?: number;
+  x?: number;
+  y?: number;
+  label?: string;
+  wander?: boolean;
+}
 interface ButtonProps {
   label?: string;
   icon?: string;
@@ -581,6 +596,8 @@ interface StylePickerProps {
   label?: string;
 }
 declare namespace Fruti {
+  type Glass = HTMLElement & Required<GlassProps>;
+  type Lens = HTMLElement & Required<LensProps>;
   type Button = HTMLElement & Required<ButtonProps>;
   type IconButton = HTMLElement & Required<IconButtonProps>;
   type Toggle = HTMLElement & Required<ToggleProps>;
@@ -686,6 +703,8 @@ declare namespace Fruti {
   function menu(items: any[], at: Element | { x: number; y: number }, focus?: boolean): Promise<void>;
 }
 interface HTMLElementTagNameMap {
+  'fru-glass': Fruti.Glass;
+  'fru-lens': Fruti.Lens;
   'fru-button': Fruti.Button;
   'fru-icon-button': Fruti.IconButton;
   'fru-toggle': Fruti.Toggle;

@@ -25,9 +25,13 @@ for (const { id } of T.color.themes) {
   const [raw, blur] = (SCENE[id] || [[], []]).map(a => a.map(P)); if (!raw.length) { raw.push(v('sky-top'), v('sky-low')); blur.push(...raw); }
   // Le texte sur verre garde le halo du décor : compté pour moitié.
   const dim = s => s.slice(0, 3).map(x => Math.min(255, x * M.lum)).concat(1);
-  const glass = blur.flatMap(s => [over(v('glass-hi'), dim(s)), over(v('glass-lo'), dim(s))]).map(g => over(v('halo'), g, .5)), flat = [v('surface'), v('well'), v('plate-hi'), v('plate-mid'), v('plate-lo')], open = raw.map(s => over(v('halo'), s));
+  const glass = blur.flatMap(s => [over(v('glass-hi'), dim(s)), over(v('glass-lo'), dim(s))]).map(g => over(v('halo'), g, .5)), half = g => over(v('halo'), g, .5),
+    frost = blur.flatMap(s => [M.fa / 100, Math.min(M.fa / 100, id === 'metro' ? 1 : .4)].map(k => over(v('surface'), over(v('glass-lo'), dim(s)), k))),
+    gel = blur.flatMap(s => ['plate-hi', 'plate-mid', 'plate-lo', 'plate-end'].map((k, i) => half(over(v(k), dim(s), [.74, .46, .38, .66][i])))), wells = blur.flatMap(s => ['well', 'well-deep'].map((k, i) => half(over(v(k), over(v('glass-lo'), dim(s)), [.58, .78][i])))),
+    flat = [v('surface'), v('plate-hi'), v('plate-mid'), v('plate-lo'), ...frost, ...gel, ...wells], open = raw.map(s => over(v('halo'), s));
   // Le texte d'un bouton couvre le milieu : corps nu en bas, corps + fin de reflet en haut.
-  const candy = k => { const c = v(k), d = k === 'warn-500' ? deep(c, M.dw, M.dh, M) : deep(c, M.dl, null, M); return [d, over(v('gloss-lo'), over(c.slice(0, 3).concat(.1), d))]; };
+  // Corps coloré : 74 % sur le décor assombri par `gl` (boutons), 96 % sur le verre clair (étiquettes, pas), 97 % sur le dépoli (clips).
+  const candy = k => { const c = v(k), D = k === 'warn-500' ? deep(c, M.dw, M.dh, M) : deep(c, M.dl, null, M); const solid = id === 'metro' ? 1 : 0, bodies = [...blur.map(s => over(D, s.slice(0, 3).map(x => Math.min(255, x * M.gl)).concat(1), solid || .74)), ...glass.map(g => over(D, g, solid || .96)), ...frost.map(g => over(D, g, solid || .97))]; return bodies.flatMap(d => [d, over(v('gloss-lo'), over(c.slice(0, 3).concat(.1), d))]); };
   const lcd = [v('lcd'), over([255, 255, 255, .15], v('lcd'))];
   const t = (what, fg, bgs, min) => { let w = 99, at; for (const b of bgs) { const r = C(over(fg, b), b); if (r < w) { w = r; at = b; } } n += bgs.length; if (w < min) { bad++; console.log(id.padEnd(7), what.padEnd(26), w.toFixed(2), '<', min, 'sur', at.slice(0, 3).map(Math.round).join()); } };
   t('ink', v('ink'), [...glass, ...flat, v('well-deep')], 4.5); t('ink / décor + halo', v('ink'), open, 4.5); t('ink-muted', v('ink-muted'), [...glass, ...flat], 4.5);

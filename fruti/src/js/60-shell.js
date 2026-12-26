@@ -170,7 +170,7 @@ def('Wallpaper', class extends Base {
       const n = S[this.scene] ? this.scene : SCENE[document.documentElement.dataset.theme] || 'prairie'; if (bg.dataset.n !== n) { bg.dataset.n = n; bg.className = 'wp-i ' + n; }
       S[n](g, w, h); if (this.bubbles && n !== 'rubans') { const im = bubbleImg(), z = clamp(h / 420, .45, 1.7); B.slice(0, n === 'galets' ? 5 : n === 'studio' || n === 'aurora' ? 0 : 22).forEach(b => { const r = b.r * z; g.drawImage(im, (b.x + Math.sin(T * .3 + b.y * 9) * .02) * w - r, ((b.y - T * b.s) % 1 + 1) % 1 * (h + r * 4) - r * 3, r * 2, r * 2); }); }
     });
-    tick(this, t => { T = t + 3; c.paint(); });
+    let last = -1; tick(this, t => { if (t - last < .03 && t >= last) return; last = t; T = t + 3; c.paint(); });
   }
 });
 def('Splash', class extends Base {

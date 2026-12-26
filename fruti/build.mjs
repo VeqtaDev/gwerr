@@ -18,13 +18,13 @@ out(P + 'components/bundle.js', js);
 // Décors calculés par scenes.mjs, embarqués pour que la feuille reste autonome
 const SCENE = { aero: 'prairie', aurora: 'aurora', noir: 'studio', eco: 'foret', aqua: 'lagon', zen: 'galets' };
 const theme = id => id === 'aero' ? ':root' : `[data-theme=${id}]`;
-const matter = Object.entries(MATTER).map(([id, m]) => `${theme(id)}{--lum:${m.lum};--wm:${m.wm};--cm:${m.cm};--dl:${m.dl};--dw:${m.dw};--dh:${m.dh};--hot:${m.hot}%;--rim:${m.rim}%;--on-shadow:${m.dl === 'l' ? 'none' : '0 1px 2px rgba(0,0,0,.62),0 0 5px rgba(0,0,0,.28)'}}`).join('\n');
+const matter = Object.entries(MATTER).map(([id, m]) => `${theme(id)}{--rw:${m.rw};--fa:${m.fa}%;--gl:${m.gl};--lum:${m.lum};--wm:${m.wm};--cm:${m.cm};--dl:${m.dl};--dw:${m.dw};--dh:${m.dh};--hot:${m.hot}%;--rim:${m.rim}%;--on-shadow:${m.dl === 'l' ? 'none' : '0 1px 2px rgba(0,0,0,.62),0 0 5px rgba(0,0,0,.28)'}}`).join('\n');
 const scenes = Object.entries(SCENE).map(([id, n]) => `${id === 'aero' ? '' : `[data-theme=${id}] `}.fru-stage,.wp-i.${n}{background-image:url(data:image/webp;base64,${R(here(`src/scenes/${id}.webp`)).toString('base64')})}`).join('\n') + '\n[data-theme=metro] .fru-stage{background-image:linear-gradient(var(--sky-top),var(--sky-low))}';
 const css = R(here('src/fruti.css'), 'utf8').replace(/\r/g, '').replace('/*@matière*/', () => matter).replace('/*@décors*/', () => scenes); out(P + 'components/bundle.css', css);
 
 // Lecture des propriétés et des événements, sans navigateur
 const no = () => {}, Obs = class { observe() {} };
-const box = { matchMedia: () => ({ matches: false }), HTMLElement: class {}, customElements: { define: no }, IntersectionObserver: Obs, MutationObserver: Obs, ResizeObserver: Obs, document: { documentElement: {}, readyState: 'loading', addEventListener: no }, console, structuredClone }; box.window = box;
+const box = { addEventListener: no, navigator: { userAgent: '' }, matchMedia: () => ({ matches: false }), HTMLElement: class {}, customElements: { define: no }, IntersectionObserver: Obs, MutationObserver: Obs, ResizeObserver: Obs, document: { documentElement: {}, readyState: 'loading', addEventListener: no }, console, structuredClone }; box.window = box;
 vm.runInNewContext(js, box); const F = box.Fruti;
 const have = Object.keys(F).filter(k => F[k]?.p), want = all.map(c => c.comp).filter(n => n !== 'Toast');
 const miss = [...have.filter(n => !want.includes(n)), ...want.filter(n => !have.includes(n))]; if (miss.length) throw new Error('Catalogue et code en désaccord : ' + miss);

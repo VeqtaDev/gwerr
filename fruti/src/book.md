@@ -34,6 +34,8 @@ Un seul style par écran. Ne mélange pas leurs couleurs à la main.
 ## Matières
 
 - **Verre** (`glass-hi`, `glass-lo`, `glass-line`, `glass-edge`, `streak-hi`) : panneaux et barres posés sur le décor. Il floute et sature ce qu'il y a derrière, avec un filet clair dedans et un trait sombre dehors. Il n'existe que sur un décor : sur un fond uni, prends `surface`. Un verre posé sur un verre ne refloute pas.
+- **Verre liquide** : le bord des panneaux, boutons et curseurs dévie le décor comme une lentille, avec un liseré irisé qui suit le pointeur. C'est automatique dès qu'un élément porte `.glass` ou est un bouton. Il faut un moteur Chromium (Chrome, Edge, Tauri sous Windows) ; ailleurs le verre est simplement dépoli.
+- **Coût du verre** : un panneau posé sur un autre panneau ne refloute pas le décor. Si l'image ralentit, la réfraction se coupe seule, d'abord sur les panneaux, puis partout. `Fruti.liquid.quality(2)` la force, `quality(1)` garde les petites pièces, `quality(0)` ne laisse que le flou, `quality('auto')` revient au réglage normal.
 - **Bonbon** (`gloss-hi`, `gloss-lo`, `candy-line` sur une couleur en 500) : ce qui s'actionne ou s'allume. Le corps est une version profonde de la couleur, calculée par le style ; la couleur vive éclaire le bas ; le reflet blanc casse net à 48 %. Pose la classe `candy` et la variable `--c`, le reste suit.
 - **Plastique** (`plate-hi` à `plate-end`) : boutons neutres, avec la même cassure.
 - **Dôme** (`cap-hi`, `cap-lo`, `chrome`, `tick`) : boutons rotatifs, billes de curseurs, têtes de faders.
@@ -59,7 +61,7 @@ Une soixantaine de pictogrammes maison, dessinés sur une grille de 24 avec un t
 
 ## Mouvement
 
-- Départ vif, arrivée douce, 100 à 300 ms. Pas de rebond.
+- Départ vif, arrivée douce, 100 à 300 ms. Seules les pièces de verre qu'on pousse (curseurs, interrupteurs, segments) dépassent un peu leur cible, comme une goutte.
 - Le survol s'allume tout de suite et s'éteint lentement, sur près d'une seconde.
 - Les bulles récompensent une réussite. Pas plus d'un éclat par action.
 - Avec les animations réduites, tout reste utilisable : décors et mesures se figent, les transitions disparaissent.
