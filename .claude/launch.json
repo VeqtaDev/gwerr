@@ -1,6 +1,27 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "fruti", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "4173", "--bind", "127.0.0.1", "--directory", "fruti"], "port": 4173 }
+    {
+      "name": "fruti",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4173",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "fruti"
+      ],
+      "port": 4173
+    },
+    {
+      "name": "decors",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "fruti/scenes.mjs"
+      ],
+      "port": 4174
+    }
   ]
 }

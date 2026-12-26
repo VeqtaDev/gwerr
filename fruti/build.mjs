@@ -1,7 +1,7 @@
 // node build.mjs : assemble la bibliothèque dans project/ et une galerie de contrôle dans local/.
 import { readFileSync as R, writeFileSync as W, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import vm from 'node:vm';
-import tokens from './src/tokens.mjs';
+import tokens, { MATTER } from './src/tokens.mjs';
 import catalog from './src/catalog.mjs';
 
 const here = p => new URL(p, import.meta.url), P = 'project/';
@@ -15,7 +15,12 @@ const head = `/* @ds-bundle: ${JSON.stringify({ format: 4, namespace: 'Fruti', c
 const js = `${head}(() => {\n'use strict';\nif (window.Fruti) return;\n${src}\n})();\n`;
 if (/<\/script|<!--/.test(js)) throw new Error('bundle.js contient une balise interdite');
 out(P + 'components/bundle.js', js);
-const css = R(here('src/fruti.css'), 'utf8').replace(/\r/g, ''); out(P + 'components/bundle.css', css);
+// Décors calculés par scenes.mjs, embarqués pour que la feuille reste autonome
+const SCENE = { aero: 'prairie', aurora: 'aurora', noir: 'studio', eco: 'foret', aqua: 'lagon', zen: 'galets' };
+const theme = id => id === 'aero' ? ':root' : `[data-theme=${id}]`;
+const matter = Object.entries(MATTER).map(([id, m]) => `${theme(id)}{--lum:${m.lum};--wm:${m.wm};--cm:${m.cm};--dl:${m.dl};--dw:${m.dw};--dh:${m.dh};--hot:${m.hot}%;--rim:${m.rim}%;--on-shadow:${m.dl === 'l' ? 'none' : '0 1px 2px rgba(0,0,0,.62),0 0 5px rgba(0,0,0,.28)'}}`).join('\n');
+const scenes = Object.entries(SCENE).map(([id, n]) => `${id === 'aero' ? '' : `[data-theme=${id}] `}.fru-stage,.wp-i.${n}{background-image:url(data:image/webp;base64,${R(here(`src/scenes/${id}.webp`)).toString('base64')})}`).join('\n') + '\n[data-theme=metro] .fru-stage{background-image:linear-gradient(var(--sky-top),var(--sky-low))}';
+const css = R(here('src/fruti.css'), 'utf8').replace(/\r/g, '').replace('/*@matière*/', () => matter).replace('/*@décors*/', () => scenes); out(P + 'components/bundle.css', css);
 
 // Lecture des propriétés et des événements, sans navigateur
 const no = () => {}, Obs = class { observe() {} };
