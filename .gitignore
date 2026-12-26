@@ -1,0 +1,8 @@
+node_modules/
+target/
+dist/
+fruti/local/
+.claude/settings.local.json
+.env
+.env.*
+*.log
