@@ -43,7 +43,7 @@ const cast = (a, d) => typeof d === 'number' ? +a : typeof d === 'boolean' ? a !
 
 const def = (name, cls) => {
   for (const k of Object.keys(cls.p)) {
-    if (k in cls.prototype && k !== 'title' && k !== 'hidden') continue;
+    if (k in cls.prototype) throw new Error(`Fruti.${name} : la propriété « ${k} » existe déjà sur HTMLElement`);
     Object.defineProperty(cls.prototype, k, {
       get() { return this._v[k]; },
       set(v) { if (this._v[k] === v) return; this._v[k] = v; if (this._built) this.update(k); },
@@ -74,6 +74,8 @@ const tick = (el, fn, auto = true) => { const k = { el, fn, auto, t: 0, last: 0 
 // Couleurs résolues pour les canvas, relues quand le thème change.
 let pal = {}; const paints = new Set();
 const col = n => pal[n] ??= getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
+/** Même couleur, invisible : « transparent » grise les dégradés de canvas. */
+const fade = c => c.length === 7 ? c + '00' : 'transparent';
 const trackCol = i => col('track-' + ((i % 8) + 1));
 new MutationObserver(() => { pal = {}; paints.forEach(p => p()); ticks.forEach(k => k.still = 0); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
 
@@ -95,7 +97,7 @@ const grid = (g, w, h, nx, ny) => {
 /** Trace une courbe lumineuse avec son remplissage. f(0..1) → y en pixels. */
 const curve = (g, w, h, f, color, fill = true, n = 140) => {
   g.beginPath(); for (let i = 0; i <= n; i++) { const x = i / n; g.lineTo(x * w, f(x)); }
-  if (fill) { g.save(); const p = new Path2D(); for (let i = 0; i <= n; i++) p.lineTo(i / n * w, f(i / n)); p.lineTo(w, h); p.lineTo(0, h); p.closePath(); const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, color); q.addColorStop(1, 'transparent'); g.globalAlpha = .38; g.fillStyle = q; g.fill(p); g.restore(); }
+  if (fill) { g.save(); const p = new Path2D(); for (let i = 0; i <= n; i++) p.lineTo(i / n * w, f(i / n)); p.lineTo(w, h); p.lineTo(0, h); p.closePath(); const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, color); q.addColorStop(1, fade(color)); g.globalAlpha = .38; g.fillStyle = q; g.fill(p); g.restore(); }
   g.lineJoin = 'round'; g.strokeStyle = color; g.globalAlpha = .25; g.lineWidth = 7; g.stroke(); g.globalAlpha = 1; g.lineWidth = 2.2; g.stroke();
 };
 

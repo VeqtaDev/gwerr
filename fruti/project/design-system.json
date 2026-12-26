@@ -1,0 +1,25 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-26T18:14:13.909Z"
+ },
+ "title": "Fruti",
+ "namespace": "Fruti",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-26T18:14:13.909Z",
+  "via": "publish",
+  "note": "Première version"
+ }
+}
