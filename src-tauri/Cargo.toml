@@ -1,0 +1,31 @@
+[package]
+name = "gwerr"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "gwerr_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+gwerr-engine = { path = "../engine", features = ["serde", "files"] }
+gwerr-plugins = { path = "../plugins" }
+base64 = "0.22"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+cpal = "0.16"
+rtrb = "0.3"
+midir = "0.11"
+percent-encoding = "2"
+
+[features]
+# Pilotes ASIO (Focusrite et autres). Demande LLVM et le SDK ASIO de Steinberg : voir le README.
+asio = ["cpal/asio"]

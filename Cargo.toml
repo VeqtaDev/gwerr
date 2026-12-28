@@ -1,0 +1,15 @@
+[workspace]
+members = ["engine", "engine/web", "src-tauri", "installer", "plugins", "plugins/essai"]
+resolver = "2"
+
+# Le moteur audio doit tenir le temps réel même en développement.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+[profile.release]
+lto = "thin"
+codegen-units = 4
+# L'installateur se télécharge : sa taille compte plus que sa vitesse.
+[profile.release.package.gwerr-setup]
+opt-level = "s"

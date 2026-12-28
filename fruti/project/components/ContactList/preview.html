@@ -1,4 +1,0 @@
-<!-- @dsCard group="Messagerie" height=440 -->
-<style>html,body{margin:0;height:100%}</style>
-<div class="fru-stage" style="position:relative"><fru-contact-list style="width:100%;max-width:310px"></fru-contact-list></div>
-<script>Fruti.ready(()=>{const l=document.querySelector('fru-contact-list'),S=['on','busy','away','off'];let k=0;setInterval(()=>{if(document.hidden)return;const i=[4,2,3][k%3];l.setStatus(i,S[(S.indexOf(l.contacts[i].status)+(i===4?3:1))%4]);k++},3200)})</script>

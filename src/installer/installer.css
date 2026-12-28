@@ -1,0 +1,13 @@
+/* La fenêtre est l'icône de Gwerr en grand : le même vert, quelle que soit l'apparence de Windows. */
+:root {
+  --ink: #14290a;
+  --ink-2: rgb(20 41 10 / 0.8);
+}
+body { background: linear-gradient(#dcff52, #a8f020 50%, #6fd816); color: var(--ink); }
+.window-frame { background: linear-gradient(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.2) 80px, rgb(20 41 10 / 0.25)); }
+
+/* Le texte qui change arrive d'un peu plus bas. */
+@media (prefers-reduced-motion: no-preference) {
+  .arrive { animation: arrive 380ms cubic-bezier(0.32, 0.72, 0, 1); }
+  @keyframes arrive { from { opacity: 0; translate: 0 8px; } }
+}

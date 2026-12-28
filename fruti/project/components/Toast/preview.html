@@ -1,4 +1,0 @@
-<!-- @dsCard group="États" height=220 -->
-<style>html,body{margin:0;height:100%}</style>
-<div class="fru-stage" style="position:relative"><div class="row"><fru-button label="Enregistré" data-t="go"></fru-button><fru-button label="Supprimé" data-t="stop"></fru-button><fru-button label="Attention" data-t="warn"></fru-button></div></div>
-<script>Fruti.ready(()=>{document.querySelector('.fru-stage').addEventListener('click',e=>{const t=e.target.closest('fru-button')?.dataset.t;if(t)Fruti.toast({go:'Projet enregistré',stop:'Piste « Voix » supprimée',warn:'Disque presque plein'}[t],{tone:t,action:t==='stop'?'Annuler':''})})})</script>

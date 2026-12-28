@@ -1,4 +1,0 @@
-<!-- @dsCard group="Messagerie" height=540 -->
-<style>html,body{margin:0;height:100%}</style>
-<div class="fru-stage" style="position:relative"><fru-sign-in></fru-sign-in></div>
-<script>Fruti.ready(()=>{const s=document.querySelector('fru-sign-in');s.addEventListener('connect',e=>setTimeout(()=>{s.busy=false;Fruti.presence({name:e.detail.name,color:e.detail.color,status:e.detail.status==='off'?'on':e.detail.status,text:'est dans le studio'})},2600))})</script>

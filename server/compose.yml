@@ -1,0 +1,31 @@
+services:
+  gwerr:
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?Il manque DOMAIN dans le fichier .env}
+    volumes: [donnees:/data]
+    # Visible du serveur seulement : c'est Caddy (ou ton nginx) qui parle à Internet.
+    ports: ["127.0.0.1:8787:8787"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+  # Le certificat HTTPS se demande et se renouvelle tout seul.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [gwerr]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+volumes:
+  donnees:
+  caddy:

@@ -1,0 +1,11 @@
+[package]
+name = "gwerr-web"
+version = "0.1.0"
+edition = "2021"
+description = "Le moteur de Gwerr en WebAssembly, pour l'aperçu dans un navigateur."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+gwerr-engine = { path = ".." }

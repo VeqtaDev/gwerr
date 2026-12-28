@@ -1,4 +1,0 @@
-<!-- @dsCard group="Messagerie" height=400 -->
-<style>html,body{margin:0;height:100%}</style>
-<div class="fru-stage" style="position:relative"><div class="row" style="align-self:end"><fru-button label="Bisous" data-k="bisous"></fru-button><fru-button label="Concert" data-k="concert"></fru-button><fru-button label="Fête" data-k="fete"></fru-button></div><fru-wink size="200"></fru-wink></div>
-<script>Fruti.ready(()=>{const w=document.querySelector('fru-wink');document.querySelector('.fru-stage').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)w.play(b.dataset.k)})})</script>

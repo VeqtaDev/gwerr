@@ -1,0 +1,177 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* L'apparence suit le système : main.tsx pose `dark` sur <html>, que la lib de verre lit aussi. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Couleurs nommées par leur rôle, comme les couleurs système d'Apple. */
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --lane: #f7f7f9;
+  --panel: #f2f2f5;
+  --material: rgb(246 246 249 / 0.72);
+  --fill: rgb(120 120 128 / 0.13);
+  --fill-strong: rgb(120 120 128 / 0.24);
+  --separator: rgb(60 60 67 / 0.14);
+  --grid: rgb(60 60 67 / 0.09);
+  --grid-strong: rgb(60 60 67 / 0.2);
+  --label: #1d1d1f;
+  --label-2: rgb(29 29 31 / 0.68);
+  --label-3: rgb(29 29 31 / 0.42);
+  --accent: #0a6fe8;
+  --focus: #3291ff;
+  --meter-off: #dcdce1;
+  --thumb: rgb(60 60 67 / 0.32);
+  --step-a: #e2e2e7;
+  --step-b: #d6d6dc;
+  --key-white: #ffffff;
+  --key-black: #3a3a40;
+
+  --red: #e5383b;
+  --orange: #f0801a;
+  --yellow: #e0ac00;
+  --green: #2fb350;
+  --mint: #00b3a1;
+  --cyan: #0ba5cf;
+  --blue: #1f86f5;
+  --indigo: #6155f5;
+  --purple: #b63bd0;
+  --pink: #f0386b;
+
+  /* Ce qu'une couleur de piste devient sur un clip. */
+  --clip-mix: 30%;
+  --clip-ink: 58%;
+}
+.dark {
+  color-scheme: dark;
+  --canvas: #17171a;
+  --lane: #1d1d21;
+  --panel: #222226;
+  --material: rgb(40 40 45 / 0.7);
+  --fill: rgb(120 120 128 / 0.24);
+  --fill-strong: rgb(120 120 128 / 0.4);
+  --separator: rgb(255 255 255 / 0.1);
+  --grid: rgb(255 255 255 / 0.055);
+  --grid-strong: rgb(255 255 255 / 0.13);
+  --label: #f5f5f7;
+  --label-2: rgb(245 245 247 / 0.64);
+  --label-3: rgb(245 245 247 / 0.36);
+  --accent: #3a9bff;
+  --meter-off: #3b3b41;
+  --thumb: rgb(235 235 245 / 0.28);
+  --step-a: #35353b;
+  --step-b: #2c2c31;
+  --key-white: #55555c;
+  --key-black: #1a1a1d;
+
+  --red: #ff4b4e;
+  --orange: #ff9230;
+  --yellow: #ffd23a;
+  --green: #35d15f;
+  --mint: #10d6c1;
+  --cyan: #45cdf7;
+  --blue: #3a9bff;
+  --indigo: #7d86ff;
+  --purple: #d765ee;
+  --pink: #ff5179;
+  --clip-mix: 34%;
+  --clip-ink: 45%;
+}
+@media (prefers-contrast: more) {
+  :root { --label-2: rgb(29 29 31 / 0.86); --label-3: rgb(29 29 31 / 0.7); --separator: rgb(60 60 67 / 0.5); --material: #f6f6f9; }
+  .dark { --label-2: rgb(245 245 247 / 0.88); --label-3: rgb(245 245 247 / 0.7); --separator: rgb(255 255 255 / 0.4); --material: #28282d; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --material: #f6f6f9; }
+  .dark { --material: #28282d; }
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', 'Segoe UI Variable Text', system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-lane: var(--lane);
+  --color-panel: var(--panel);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-separator: var(--separator);
+  --color-label: var(--label);
+  --color-label-2: var(--label-2);
+  --color-label-3: var(--label-3);
+  --color-accent: var(--accent);
+  /* L'échelle de texte de macOS. */
+  --text-title: 17px;
+  --text-title--line-height: 22px;
+  --text-head: 15px;
+  --text-head--line-height: 20px;
+  --text-body: 13px;
+  --text-body--line-height: 16px;
+  --text-sub: 11px;
+  --text-sub--line-height: 14px;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--label);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 16px;
+  font-feature-settings: 'cv11', 'ss03';
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+button { cursor: default; }
+input { user-select: text; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Matériau standard (couche contenu) : panneaux qui flottent au-dessus de l'arrangement. */
+.material {
+  background: var(--material);
+  backdrop-filter: blur(28px) saturate(1.7);
+  box-shadow: inset 0 0 0 0.5px var(--separator), 0 10px 34px rgb(0 0 0 / 0.1);
+}
+
+.clip {
+  background: color-mix(in srgb, var(--c) var(--clip-mix), var(--canvas));
+  color: color-mix(in srgb, var(--c) var(--clip-ink), var(--label));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 32%, transparent);
+}
+.clip[data-selected] { box-shadow: inset 0 0 0 2px var(--c); background: color-mix(in srgb, var(--c) calc(var(--clip-mix) + 16%), var(--canvas)); }
+
+/* Barres fines sans flèches. `--bar-start` et `--bar-end` les tiennent hors des panneaux flottants. */
+.scroll::-webkit-scrollbar { width: 11px; height: 11px; }
+.scroll::-webkit-scrollbar-button, .scroll::-webkit-scrollbar-corner { display: none; background: transparent; }
+.scroll::-webkit-scrollbar-track { background: transparent; }
+.scroll::-webkit-scrollbar-track:horizontal { margin-inline: var(--bar-start, 4px) var(--bar-end, 4px); }
+.scroll::-webkit-scrollbar-track:vertical { margin-block: var(--bar-top, 6px) 6px; }
+.scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: var(--thumb) padding-box; }
+.scroll::-webkit-scrollbar-thumb:hover { border-width: 2px; }
+.bare { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pane { transition: translate 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 260ms ease; }
+}
+
+/* En live, le nom de la piste est déjà à gauche : l'étiquette du curseur ne reste que pour les lecteurs d'écran. */
+.live-volume label { @apply sr-only; }
+
+/* Installée depuis le navigateur, l'interface va jusqu'en haut de la fenêtre : elle laisse la place aux boutons du système,
+   et se déplace par son en-tête. Dans Tauri, `--window-end` vaut zéro. */
+:root { --window-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+@media (display-mode: window-controls-overlay) {
+  [data-tauri-drag-region] { app-region: drag; }
+  button, input, label, [role='group'], [role='radiogroup'] { app-region: no-drag; }
+}
+
+/* Le cadre de la fenêtre sans bordure de Windows (views/Toolbar.tsx, WindowFrame). */
+.window-frame {
+  position: fixed; inset: 0; z-index: 100; pointer-events: none; border-radius: 8px; padding: 1px;
+  background: linear-gradient(rgb(255 255 255 / 0.95), rgb(60 60 67 / 0.16) 72px, rgb(60 60 67 / 0.26));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.dark .window-frame { background: linear-gradient(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.12) 72px, rgb(255 255 255 / 0.07)); }
+[data-idle] [aria-label='Fenêtre'] { opacity: 0.5; }

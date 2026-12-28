@@ -1,4 +1,0 @@
-<!-- @dsCard group="Messagerie" height=330 -->
-<style>html,body{margin:0;height:100%}</style>
-<div class="fru-stage" style="position:relative"><div class="stk"><fru-presence color="1"></fru-presence><fru-presence name="Max" status="busy" color="4" gear="cap" mood="idle"></fru-presence><fru-button label="Quelqu’un se connecte"></fru-button></div></div>
-<script>Fruti.ready(()=>{const W=[['Ari Noé',3,'headphones'],['Sam Kali',1,'sprout'],['Jo',6,'crown']];let i=0;document.querySelector('fru-button').addEventListener('click',()=>{const w=W[i++%3];Fruti.presence({name:w[0],color:w[1],gear:w[2]})})})</script>

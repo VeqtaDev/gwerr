@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	encode
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy gwerr:8787
+}
