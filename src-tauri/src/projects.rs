@@ -4,8 +4,8 @@ use gwerr_engine::{
     locate::locate,
     media,
     mixer::{excerpt, Compiled},
-    model::Project,
-    package::{self, Package, Preview},
+    model::{Instrument, Project},
+    package::{self, Content, Package, Preview},
 };
 use serde::Serialize;
 use std::{
@@ -135,18 +135,27 @@ pub async fn save_project(handle: AppHandle, path: String, project: Project, con
         // Un plugin qui refuse d'être copié ne doit pas empêcher d'enregistrer.
         let twins = Twins::new(&handle, &project, PREVIEW_PLUGINS, (!full).then_some(PATIENCE)).ok();
         let known = app.sounds.lock().unwrap();
-        if let Some((_, missing)) = sounds.iter().find(|(_, file)| !known.contains_key(file)) {
+        let fonts = app.fonts.lock().unwrap();
+        if let Some((_, missing)) = sounds.iter().find(|(_, file)| !known.contains_key(file) && !fonts.contains_key(file)) {
             return Err(format!("Son introuvable : {missing}"));
         }
         let rigs = twins.as_ref().map(|t| &t.rigs).filter(|r| !r.is_empty());
         let rate = if rigs.is_some() { PREVIEW_PLUGINS } else { PREVIEW_RATE };
-        let compiled = Compiled::with(&project, &known, rigs.unwrap_or(&Default::default()));
-        drop(known);
+        let compiled = Compiled::with(&project, &(&*known, &*fonts), rigs.unwrap_or(&Default::default()));
+        // D'une soundfont, le projet n'emporte que les instruments qu'il joue.
+        let contents: Vec<(String, Content)> = sounds.into_iter().map(|(name, file)| {
+            let Some(font) = fonts.get(&file) else { return Ok((name, Content::File(file.into()))) };
+            let mut wanted: Vec<(u16, u16)> = project.tracks.iter().filter_map(|t| match &t.instrument { Instrument::Sampler { font, bank, program, .. } if *font == file => Some((*bank, *program)), _ => None }).filter(|w| font.presets.iter().any(|p| (p.bank, p.program) == *w)).collect();
+            wanted.sort();
+            wanted.dedup();
+            font.part(&wanted).map(|part| (name, Content::Bytes(part)))
+        }).collect::<Result<_, String>>()?;
+        drop((known, fonts));
         let preview = (compiled.end > 0.0).then(|| {
             let (from, frames) = excerpt(compiled, rate, PREVIEW_SECONDS);
             Preview { wav: media::wav_bytes(rate, &frames), from }
         });
-        package::save(&path, &content, preview, &sounds.into_iter().map(|(name, file)| (name, file.into())).collect::<Vec<_>>())
+        package::save(&path, &content, preview, &contents)
     })
     .await
 }

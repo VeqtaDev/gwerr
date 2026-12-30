@@ -3,6 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { toast } from '@ui-sdk/react/toast'
 import { dropFiles, mayLeave } from '@/project/actions'
 import { describe } from '@/project/describe'
+import { fontsOf } from '@/project/fonts'
 import { claimSession, dropSession, get, keepSession, missingSounds, onHistory, onUnkept, set, useStore } from '@/project/store'
 import { useTask } from '@/project/tasks'
 import { engine, native, onRefusal } from './engine'
@@ -22,7 +23,7 @@ function own() {
   asked = true
   const take = () => {
     claimSession()
-    void tidyShelf(new Set([...missingSounds(get().project, {}), ...Object.keys(get().sounds)]))
+    void tidyShelf(new Set([...missingSounds(get().project, {}), ...fontsOf(get().project), ...Object.keys(get().sounds)]))
     return new Promise<void>(() => {})
   }
   if (!navigator.locks) return void take()

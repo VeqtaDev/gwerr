@@ -195,3 +195,43 @@ impl Limiter {
         (l * self.0, r * self.0)
     }
 }
+
+/// Trois lectures d'une même ligne à retard, qui dérivent chacune de leur côté : le son s'élargit.
+#[derive(Clone)]
+pub struct Chorus {
+    line: Vec<f32>,
+    at: usize,
+    turn: f32,
+    amount: f32,
+}
+const CHORUS: usize = 4_096;
+impl Chorus {
+    pub fn new() -> Self {
+        Self { line: vec![0.0; CHORUS], at: 0, turn: 0.0, amount: 0.0 }
+    }
+    pub fn run(&mut self, amount: f32, rate: f32, l: &mut [f32], r: &mut [f32]) {
+        if amount <= 0.0 && self.amount < 1e-4 {
+            return;
+        }
+        let glide = 1.0 - (-1.0 / (0.02 * rate)).exp();
+        for (l, r) in l.iter_mut().zip(r) {
+            self.amount += (amount - self.amount) * glide;
+            self.turn = (self.turn + 0.55 / rate).fract();
+            self.line[self.at] = (*l + *r) * 0.5;
+            let tap = |shift: f32| {
+                // Une sinusoïde approchée par deux paraboles : assez douce, et légère.
+                let t = (self.turn + shift).fract() * 2.0 - 1.0;
+                let wave = 4.0 * t * (1.0 - t.abs());
+                let late = ((0.0105 + 0.0032 * wave) * rate).min(CHORUS as f32 - 2.0);
+                let (whole, part) = (late as usize, late.fract());
+                let read = |d: usize| self.line[(self.at + CHORUS - d) % CHORUS];
+                read(whole) + (read(whole + 1) - read(whole)) * part
+            };
+            let (a, b, c) = (tap(0.0), tap(0.333), tap(0.667));
+            self.at = (self.at + 1) % CHORUS;
+            let (wet, dry) = (self.amount * 0.62, 1.0 - self.amount * 0.3);
+            *l = *l * dry + (a + 0.5 * b) * wet;
+            *r = *r * dry + (c + 0.5 * b) * wet;
+        }
+    }
+}

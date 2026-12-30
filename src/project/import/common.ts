@@ -1,5 +1,5 @@
 /** Ce que les trois lecteurs (FL Studio, Reaper, Ableton) ont en commun. */
-import { blankTrack, PRESETS, trackFrom } from '../presets'
+import { blankTrack, presetById, trackFrom } from '../presets'
 import { BEATS_PER_BAR, COLORS, MAX_TRACKS, clamp, uid, type Clip, type ColorName, type Note, type Pad, type Project, type Track } from '../types'
 
 /** Un clip lu ailleurs. Les temps sont en noires. `loop` : longueur du motif répété, 0 sans répétition. */
@@ -39,10 +39,16 @@ export const drumPad = (pitch: number, name = '') => padFor(name) ?? DRUM_PADS[p
 /** Le pad de Gwerr qui ressemble à ce nom, s'il évoque une percussion. */
 export const padFor = (name: string) => DRUM_WORDS.find(([r]) => r.test(name))?.[1]
 
+/** Du plus précis au plus vague. */
+const WORDS: [RegExp, string][] = [
+  [/\b808\b/i, 'bass-808'], [/\bsub\b/i, 'bass-sub'], [/reese/i, 'bass-reese'], [/acid|\b303\b/i, 'bass-acid'], [/upright|contreb|double.?bass/i, 'bass-upright'], [/bass/i, 'bass'],
+  [/pizz/i, 'pizzicato'], [/harpsi|clavecin/i, 'harpsichord'], [/music.?box/i, 'music-box'], [/marimba|xylo/i, 'marimba'], [/vibraph/i, 'vibraphone'], [/kalimba/i, 'kalimba'], [/bell|chime/i, 'bells'], [/\bharpe?\b/i, 'harp'],
+  [/e\.?.?piano|rhodes|wurli|electric.?piano/i, 'keys'], [/organ|orgue|hammond/i, 'organ'], [/accord[eé]on/i, 'accordion'], [/choir|ch[oœ]|vox/i, 'choir'], [/string|violin|viola|cello|violon/i, 'strings'],
+  [/brass|trumpet|trombone|horn|cuivre/i, 'brass'], [/fl[uû]te/i, 'flute'], [/guitar|guitare/i, 'guitar-steel'], [/pad|ambient|atmo|nappe/i, 'pad'], [/pluck/i, 'pluck'], [/super.?saw/i, 'lead-super'], [/lead|synth|saw|arp/i, 'lead'], [/piano/i, 'piano'],
+]
 function presetFor(t: DraftTrack) {
   const text = t.hints.join(' ')
-  const id = t.drums ? 'drums' : /bass|808|\bsub\b/i.test(text) ? 'bass' : /pad|string|choir|ambient|atmo/i.test(text) ? 'pad' : /pluck|guitar|harp|bell|marimba|kalimba/i.test(text) ? 'pluck' : /lead|synth|saw|arp/i.test(text) ? 'lead' : 'keys'
-  return PRESETS.find((p) => p.id === id)!
+  return presetById(t.drums ? 'drums' : (WORDS.find(([r]) => r.test(text))?.[1] ?? 'keys'))
 }
 
 /** La couleur de Gwerr la plus proche, par teinte ; rien pour un gris. */

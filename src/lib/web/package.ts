@@ -10,7 +10,7 @@ export function crc32(data: Uint8Array) {
   for (let i = 0; i < data.length; i++) c = TABLE[(c ^ data[i]) & 255] ^ (c >>> 8)
   return ~c >>> 0
 }
-const sound = (name: string) => name.startsWith('sons/') && AUDIO.includes(name.split('.').at(-1)!.toLowerCase())
+const sound = (name: string) => name.startsWith('sons/') && [...AUDIO, 'sf2'].includes(name.split('.').at(-1)!.toLowerCase())
 
 type Bytes = Uint8Array<ArrayBuffer>
 export function writePackage(project: string, preview: { wav: ArrayBuffer; from: number } | null, sounds: [name: string, data: Bytes][]): Blob {

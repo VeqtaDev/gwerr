@@ -1,4 +1,5 @@
 mod audio;
+mod fonts;
 mod keyboards;
 mod plugins;
 mod uninstall;
@@ -9,6 +10,7 @@ use gwerr_engine::{
     media::{self, SampleInfo, Shared},
     mixer::{Bounce, Compiled, Message, Status},
     model::Project,
+    sf2::Font,
     sounds, tuner,
 };
 use keyboards::Keyboards;
@@ -37,6 +39,8 @@ struct App {
     stop_export: AtomicBool,
     take: Mutex<Option<mpsc::Receiver<Result<Recorded, String>>>>,
     sounds: Mutex<HashMap<String, Shared>>,
+    /// Les soundfonts ouvertes, par leur fichier. À prendre après `sounds`.
+    fonts: Mutex<HashMap<String, Arc<Font>>>,
     factory: Vec<String>,
     /// Le projet double-cliqué dans Windows, en attendant que la fenêtre le prenne.
     asked: Mutex<Option<String>>,
@@ -113,7 +117,7 @@ fn watch(app: State<App>, channel: Channel<Tick>) {
 
 #[tauri::command]
 fn set_project(app: State<App>, project: Project) -> Result<(), String> {
-    let compiled = Compiled::with(&project, &app.sounds.lock().unwrap(), &app.rack.rigs.lock().unwrap());
+    let compiled = Compiled::with(&project, &(&*app.sounds.lock().unwrap(), &*app.fonts.lock().unwrap()), &app.rack.rigs.lock().unwrap());
     app.board.delay_plugins.store((compiled.late as f64 * 1e6 / app.board.rate.load(Relaxed) as f64) as u32, Relaxed);
     app.send(Message::Project(Box::new(compiled)))
 }
@@ -238,7 +242,7 @@ async fn export_wav(handle: AppHandle, path: String, project: Project, progress:
         let app = handle.state::<App>();
         app.stop_export.store(false, Relaxed);
         let twins = plugins::Twins::new(&handle, &project, EXPORT_RATE, None)?;
-        let compiled = Compiled::with(&project, &app.sounds.lock().unwrap(), &twins.rigs);
+        let compiled = Compiled::with(&project, &(&*app.sounds.lock().unwrap(), &*app.fonts.lock().unwrap()), &twins.rigs);
         if compiled.end <= 0.0 {
             return Err("Le projet est vide : il n'y a rien à exporter.".into());
         }
@@ -312,6 +316,7 @@ pub fn run() {
         rack: plugins::Rack::default(),
         asked: Mutex::new(projects::asked(&std::env::args().collect::<Vec<_>>(), &std::env::current_dir().unwrap_or_default())),
         factory: factory.iter().map(|s| s.id.clone()).collect(),
+        fonts: Mutex::default(),
         sounds: Mutex::new(factory.into_iter().map(|s| (s.id.clone(), Arc::new(s))).collect()),
     };
     tauri::Builder::default()
@@ -334,6 +339,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             library, watch, set_project, play, pause, seek, note_on, note_off, target, audition, import_audio, export_wav, cancel_export, trouble, restart, devices, set_devices, set_live, set_tuner, record, finish_take,
+            fonts::list_fonts, fonts::load_font, fonts::import_font, fonts::keep_font, fonts::drop_font, fonts::demo, fonts::demo_stop,
             plugins::list_plugins, plugins::scan_plugins, plugins::plugin_folder, plugins::forgive_plugin, plugins::load_plugin, plugins::keep_plugins, plugins::show_plugin, plugins::hide_plugin, plugins::plugin_knobs, plugins::turn_plugin, plugins::plugin_states,
             projects::launch_file, projects::read_foreign, projects::locate_sounds, projects::project_folder, projects::list_projects, projects::save_project, projects::open_project, projects::project_preview, projects::project_bytes, projects::keep_download, projects::keep_sound
         ])

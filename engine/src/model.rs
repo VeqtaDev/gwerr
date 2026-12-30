@@ -1,4 +1,5 @@
 //! Le projet tel que l'interface l'envoie. Les temps sont en noires (« beats »), les gains linéaires.
+use crate::{fm::FmParams, sampler::SamplerParams};
 #[cfg(feature = "serde")]
 use serde::Deserialize;
 
@@ -79,6 +80,9 @@ pub struct Track {
     pub eq_high: f32,
     pub reverb: f32,
     pub delay: f32,
+    /// Élargit et fait onduler le son, de 0 à 1.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub chorus: f32,
     /// Ampli guitare, avant l'égaliseur.
     #[cfg_attr(feature = "serde", serde(default))]
     pub amp: Option<Amp>,
@@ -154,6 +158,9 @@ pub struct Input {
 pub enum Instrument {
     Drums { pads: Vec<Pad> },
     Synth { params: SynthParams },
+    Fm { params: FmParams },
+    /// Un instrument d'une soundfont, ou d'usine (voir acoustic.rs).
+    Sampler { font: String, bank: u16, program: u16, params: SamplerParams },
     Plugin { plugin: Slot },
     Audio,
 }
@@ -178,7 +185,7 @@ pub enum Wave {
 
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase", default))]
 pub struct SynthParams {
     pub wave_a: Wave,
     pub wave_b: Wave,
@@ -196,6 +203,30 @@ pub struct SynthParams {
     pub decay: f32,
     pub sustain: f32,
     pub release: f32,
+    /// Chaque oscillateur se dédouble jusqu'à sept fois ; zéro ou un : une seule voix.
+    pub voices: f32,
+    /// Écart entre la voix la plus grave et la plus aiguë, en cents, de part et d'autre.
+    pub spread: f32,
+    /// Place des voix entre les deux oreilles.
+    pub width: f32,
+    /// Une sinusoïde une octave plus bas, et du souffle.
+    pub sub: f32,
+    pub noise: f32,
+    /// Durée de la chute du filtre ; 0 : il suit l'enveloppe du son.
+    pub filter_decay: f32,
+    /// Un filtre deux fois plus raide.
+    pub steep: bool,
+    /// Le carré s'amincit et s'élargit lentement.
+    pub pwm: f32,
+    /// Demi-tons.
+    pub vibrato: f32,
+    pub drive: f32,
+}
+/// Les réglages absents d'un ancien projet ne changent rien à son timbre.
+impl Default for SynthParams {
+    fn default() -> Self {
+        Self { wave_a: Wave::Saw, wave_b: Wave::Saw, mix: 0.0, detune: 0.0, octave: 0.0, cutoff: 18_000.0, resonance: 0.0, env_amount: 0.0, attack: 0.005, decay: 0.2, sustain: 0.7, release: 0.2, voices: 1.0, spread: 0.0, width: 0.0, sub: 0.0, noise: 0.0, filter_decay: 0.0, steep: false, pwm: 0.0, vibrato: 0.0, drive: 0.0 }
+    }
 }
 
 #[derive(Clone, Debug)]

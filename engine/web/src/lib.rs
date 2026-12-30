@@ -5,8 +5,11 @@
 //! La page n'a qu'un fil par copie du module : `STATE` n'est jamais partagé.
 use gwerr_engine::{
     media::{self, Sample, Shared},
-    mixer::{excerpt, Bounce, Compiled, Engine, Message, Returned, Status, Take},
+    fm::{FmOp, FmParams},
+    mixer::{excerpt, Bounce, Compiled, Demo, Engine, Message, Returned, Status, Take},
     model::{Amp, Bus, Clip, Input, Instrument, Lane, Note, Pad, Param, Point, Project, Send, SynthParams, Track, Wave, MAX_BUSES, MAX_TRACKS},
+    sampler::SamplerParams,
+    sf2::Font,
     sounds, tuner,
 };
 use std::{collections::HashMap, sync::{atomic::Ordering::Relaxed, Arc}};
@@ -20,6 +23,9 @@ struct State {
     status: Arc<Status>,
     rate: f32,
     sounds: HashMap<String, Shared>,
+    fonts: HashMap<String, Arc<Font>>,
+    /// Un fichier reçu de la page.
+    file: Vec<u8>,
     /// Nombres reçus de la page.
     inbox: Vec<f64>,
     /// Audio reçu de la page, canal gauche puis droit.
@@ -44,7 +50,7 @@ fn state() -> &'static mut State {
 pub extern "C" fn init(rate: f32) {
     let status = Arc::new(Status::new());
     let sounds = sounds::factory().into_iter().map(|s| (s.id.clone(), Arc::new(s))).collect();
-    let fresh = State { engine: Engine::new(rate, status.clone()), status, rate, sounds, inbox: Vec::new(), audio: Vec::new(), input: [[0.0; BLOCK]; 2], output: [[0.0; BLOCK]; 2], report: [0.0; STATUS], bytes: Vec::new(), take: Vec::new(), heard: Vec::new(), export: None };
+    let fresh = State { engine: Engine::new(rate, status.clone()), status, rate, sounds, fonts: HashMap::new(), file: Vec::new(), inbox: Vec::new(), audio: Vec::new(), input: [[0.0; BLOCK]; 2], output: [[0.0; BLOCK]; 2], report: [0.0; STATUS], bytes: Vec::new(), take: Vec::new(), heard: Vec::new(), export: None };
     unsafe { STATE = Some(fresh) }
 }
 
@@ -93,13 +99,46 @@ pub extern "C" fn library() -> usize {
     state().bytes.len()
 }
 
-const FACTORY: [&str; 12] = ["kick", "kick-dry", "snare", "clap", "rim", "hat-closed", "hat-open", "shaker", "tom-low", "tom-high", "bell", "crash"];
+#[no_mangle]
+pub extern "C" fn file(n: usize) -> *mut u8 {
+    state().file.resize(n, 0);
+    state().file.as_mut_ptr()
+}
+/// Une soundfont, sous le numéro donné par la page. Ses instruments vont dans `bytes`, un par ligne après son nom ; 0 : illisible.
+#[no_mangle]
+pub extern "C" fn add_font(number: usize) -> usize {
+    let s = state();
+    s.bytes.clear();
+    if let Ok(f) = Font::open("", Box::new(std::io::Cursor::new(std::mem::take(&mut s.file)))) {
+        let lines: Vec<String> = f.presets.iter().map(|p| format!("{}\t{}\t{}", p.bank, p.program, p.name)).collect();
+        s.bytes = format!("{}\n{}", f.name, lines.join("\n")).into_bytes();
+        s.fonts.insert(number.to_string(), Arc::new(f));
+    }
+    s.bytes.len()
+}
+#[no_mangle]
+pub extern "C" fn drop_font(number: usize) {
+    state().fonts.remove(&number.to_string());
+}
+/// La soundfont réduite aux instruments reçus (banque, numéro…), dans `bytes`. Rend sa taille, 0 si c'est impossible.
+#[no_mangle]
+pub extern "C" fn font_part(number: usize) -> usize {
+    let s = state();
+    let wanted: Vec<(u16, u16)> = s.inbox.chunks_exact(2).map(|p| (p[0] as u16, p[1] as u16)).collect();
+    s.bytes = s.fonts.get(&number.to_string()).and_then(|f| f.part(&wanted).ok()).unwrap_or_default();
+    s.bytes.len()
+}
+
+thread_local! {
+    /// Leurs noms, dans l'ordre où la page les a reçus de `library`.
+    static FACTORY: Vec<String> = sounds::factory().into_iter().map(|s| s.id).collect();
+}
 /// Négatif : un son d'usine (−1 le premier) ; sinon le numéro donné par la page ; `NaN` : aucun.
 fn sound(x: f64) -> Option<String> {
     if x.is_nan() {
         None
     } else if x < 0.0 {
-        FACTORY.get((-x) as usize - 1).map(|s| s.to_string())
+        FACTORY.with(|f| f.get((-x) as usize - 1).cloned())
     } else {
         Some((x as usize).to_string())
     }
@@ -139,14 +178,17 @@ fn read(data: &[f64]) -> Project {
         let id = r.f() as usize;
         let instrument = match r.f() as u8 {
             0 => Instrument::Drums { pads: r.list(|r| Pad { sound: sound(r.f()).unwrap_or_default(), gain: r.s(), tune: r.s() }) },
-            1 => Instrument::Synth { params: SynthParams { wave_a: r.wave(), wave_b: r.wave(), mix: r.s(), detune: r.s(), octave: r.s(), cutoff: r.s(), resonance: r.s(), env_amount: r.s(), attack: r.s(), decay: r.s(), sustain: r.s(), release: r.s() } },
+            1 => Instrument::Synth { params: SynthParams { wave_a: r.wave(), wave_b: r.wave(), mix: r.s(), detune: r.s(), octave: r.s(), cutoff: r.s(), resonance: r.s(), env_amount: r.s(), attack: r.s(), decay: r.s(), sustain: r.s(), release: r.s(), voices: r.s(), spread: r.s(), width: r.s(), sub: r.s(), noise: r.s(), filter_decay: r.s(), steep: r.on(), pwm: r.s(), vibrato: r.s(), drive: r.s() } },
+            3 => Instrument::Fm { params: FmParams { algorithm: r.f() as u8, feedback: r.s(), vibrato: r.s(), ops: std::array::from_fn(|_| FmOp { ratio: r.s(), detune: r.s(), level: r.s(), attack: r.s(), decay: r.s(), sustain: r.s(), release: r.s(), touch: r.s() }) } },
+            // Numéro de la soundfont ; −1 : les instruments d'usine.
+            4 => { let n = r.f(); Instrument::Sampler { font: if n < 0.0 { gwerr_engine::acoustic::FONT.into() } else { (n as usize).to_string() }, bank: r.f() as u16, program: r.f() as u16, params: SamplerParams { attack: r.s(), release: r.s(), cutoff: r.s(), tune: r.s() } } }
             _ => Instrument::Audio,
         };
         Track {
             id,
             instrument,
             volume: r.s(), pan: r.s(), mute: r.on(), solo: r.on(),
-            eq_low: r.s(), eq_mid: r.s(), eq_high: r.s(), reverb: r.s(), delay: r.s(),
+            eq_low: r.s(), eq_mid: r.s(), eq_high: r.s(), reverb: r.s(), delay: r.s(), chorus: r.s(),
             amp: r.on().then(|| Amp { gate: r.s(), drive: r.s(), bass: r.s(), middle: r.s(), treble: r.s(), cabinet: r.on(), level: r.s() }),
             input: r.on().then(|| Input { channel: r.f() as u8, monitor: r.on() }),
             automation: r.lanes(),
@@ -166,7 +208,7 @@ fn read(data: &[f64]) -> Project {
 
 fn compile() -> Compiled {
     let s = state();
-    Compiled::new(&read(&s.inbox), &s.sounds)
+    Compiled::new(&read(&s.inbox), &(&s.sounds, &s.fonts))
 }
 
 fn send(m: Message) {
@@ -179,6 +221,15 @@ fn send(m: Message) {
 #[no_mangle]
 pub extern "C" fn set_project() {
     send(Message::Project(Box::new(compile())))
+}
+/// Fait entendre le projet reçu à part du morceau.
+#[no_mangle]
+pub extern "C" fn demo() {
+    send(Message::Demo(Some(Demo::new(compile(), state().rate))))
+}
+#[no_mangle]
+pub extern "C" fn demo_stop() {
+    send(Message::Demo(None))
 }
 #[no_mangle]
 pub extern "C" fn play() {

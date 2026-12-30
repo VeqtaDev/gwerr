@@ -4,18 +4,20 @@ import { clamp, formatDb, formatHz, formatPan, formatPercent, gainToTravel, trav
 /** Ce qu'une courbe peut faire bouger : une piste, ou un bus. */
 export type Channel = Track | Bus
 export const isBus = (c: Channel): c is Bus => !('clips' in c)
+/** Ce qui a un filtre : un synthé, ou un instrument échantillonné. */
+const filtered = (t: Track) => (t.instrument.kind === 'synth' || t.instrument.kind === 'sampler' ? t.instrument.params : null)
 export const PARAMS: { id: Param; label: string; on: ('track' | 'bus')[]; format: (v: number) => string; now: (c: Channel) => number }[] = [
   { id: 'volume', label: 'Volume', on: ['track', 'bus'], format: (v) => formatDb(travelToGain(v)), now: (c) => gainToTravel(c.volume) },
   { id: 'pan', label: 'Balance', on: ['track', 'bus'], format: (v) => formatPan(v * 2 - 1), now: (c) => (c.pan + 1) / 2 },
   { id: 'reverb', label: 'Réverb', on: ['track', 'bus'], format: formatPercent, now: (c) => c.reverb },
   { id: 'delay', label: 'Écho', on: ['track', 'bus'], format: formatPercent, now: (c) => c.delay },
-  { id: 'cutoff', label: 'Filtre', on: ['track'], format: (v) => formatHz(40 * 450 ** v), now: (c) => (!isBus(c) && c.instrument.kind === 'synth' ? clamp(Math.log(c.instrument.params.cutoff / 40) / Math.log(450), 0, 1) : 1) },
+  { id: 'cutoff', label: 'Filtre', on: ['track'], format: (v) => formatHz(40 * 450 ** v), now: (c) => (!isBus(c) && filtered(c) ? clamp(Math.log(filtered(c)!.cutoff / 40) / Math.log(450), 0, 1) : 1) },
   { id: 'drive', label: 'Saturation', on: ['bus'], format: formatPercent, now: (c) => (isBus(c) ? c.drive : 0) },
   { id: 'squeeze', label: 'Compression', on: ['bus'], format: formatPercent, now: (c) => (isBus(c) ? c.squeeze : 0) },
 ]
 export const paramOf = (id: Param) => PARAMS.find((p) => p.id === id)!
-/** Seul un synthé a un filtre ; la saturation et la compression sont celles des bus. */
-export const canAutomate = (c: Channel, param: Param) => paramOf(param).on.includes(isBus(c) ? 'bus' : 'track') && (param !== 'cutoff' || (!isBus(c) && c.instrument.kind === 'synth'))
+/** La saturation et la compression sont celles des bus. */
+export const canAutomate = (c: Channel, param: Param) => paramOf(param).on.includes(isBus(c) ? 'bus' : 'track') && (param !== 'cutoff' || (!isBus(c) && !!filtered(c)))
 export const laneOf = (c: Channel, param: Param): Lane | undefined => c.automation?.find((l) => l.param === param)
 
 /** La valeur de la courbe à cet instant : droite entre deux points, plate aux deux bouts. */

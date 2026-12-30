@@ -1,6 +1,7 @@
 /** Le lien avec le moteur Rust, et l'horloge que l'affichage lit entre deux nouvelles de lui. */
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import type { Take } from '@/project/take'
+import type { Font } from '@/project/fonts'
 import { bare } from '@/project/plugs'
 import { listen } from '@tauri-apps/api/event'
 import { MAX_BUSES, MAX_TRACKS, type Project, type Sound } from '@/project/types'
@@ -149,6 +150,18 @@ export const engine = {
   noteOn: (track: number, pitch: number, velocity = 0.8) => fire('note_on', { track, pitch, velocity }),
   noteOff: (track: number, pitch: number) => fire('note_off', { track, pitch }),
   audition: (id: string) => fire('audition', { id }),
+  /** Joue un petit projet à part du morceau, à la place du précédent. */
+  demo: (project: Project) => call<void>('demo', { project }),
+  demoStop: () => fire('demo_stop'),
+  fonts: {
+    list: () => call<Font[]>('list_fonts'),
+    /** Celle qu'un projet apporte : lue où elle est. */
+    load: (path: string) => call<Font>('load_font', { path }),
+    /** Copiée dans la bibliothèque de Gwerr. */
+    import: (path: string) => call<Font>('import_font', { path }),
+    keep: (name: string, data: Uint8Array) => invoke<Font>('keep_font', data, { headers: { name: encodeURIComponent(name) } }),
+    drop: (id: string) => call<void>('drop_font', { id }),
+  },
   importAudio: (path: string) => call<Sound>('import_audio', { path }),
   /** Le contenu d'un projet FL Studio, Reaper ou Ableton. */
   readForeign: (path: string) => call<ArrayBuffer>('read_foreign', { path }),

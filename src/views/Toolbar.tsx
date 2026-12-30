@@ -8,9 +8,10 @@ import { NumberField } from '@/components/gwerr/NumberField'
 import { beatNow, native, onFrame } from '@/lib/engine'
 import { toggleTyping } from '@/lib/typing'
 import * as ed from '@/project/editing'
-import { exportQuietly, exportWav, importAudio, importMidi, importProject, newProject, openProject, panic, relink, replacing, saveProject, stopRecording, togglePlay, toggleRecording, tooMany, toStart, useSaving } from '@/project/actions'
+import { lostOf, exportQuietly, exportWav, importAudio, importMidi, importProject, newProject, openProject, panic, relink, replacing, saveProject, stopRecording, togglePlay, toggleRecording, tooMany, toStart, useSaving } from '@/project/actions'
 import { PARAMS } from '@/project/automation'
-import { edit, get, missingSounds, redo, set, splitAt, undo, useStore } from '@/project/store'
+import { useFonts } from '@/project/fonts'
+import { edit, get, redo, set, splitAt, undo, useStore } from '@/project/store'
 import { useTask } from '@/project/tasks'
 import { positionMenu, toolbarMenu } from './menus'
 import { clamp, formatBeat, type Param } from '@/project/types'
@@ -57,7 +58,8 @@ function Menu() {
   const canRedo = useStore((s) => s.future.length > 0)
   const hasClips = useStore((s) => s.clips.length > 0)
   const { library, inspector, editor, tab, curve } = useStore()
-  const missing = useStore((s) => missingSounds(s.project, s.sounds).length)
+  const known = useFonts((s) => s.fonts)
+  const missing = useStore((s) => lostOf(s.project, s.sounds, known).length)
   const saving = useSaving((s) => s.saving)
   const item = (label: string, keys: string, run: () => void, disabled = false) => (
     <GlassMenuItem onSelect={run} disabled={disabled}>

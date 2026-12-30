@@ -1,7 +1,7 @@
 //! Le format `.gwerr` : une archive ZIP ordinaire, sans compression, qui contient tout le projet.
 //!
 //! - `projet.json` : le projet, où chaque son est désigné par son nom dans l'archive ;
-//! - `sons/…` : les fichiers audio importés ou enregistrés, tels quels ;
+//! - `sons/…` : les fichiers audio importés ou enregistrés, tels quels, et les instruments pris dans des soundfonts ;
 //! - `apercu.wav` et `apercu.txt` : un extrait à écouter sans ouvrir le projet, et la seconde où il commence.
 //!
 //! Un fichier peut venir d'un inconnu : tailles, noms et sommes de contrôle sont vérifiés avant usage.
@@ -41,8 +41,14 @@ pub struct Preview {
     pub from: f64,
 }
 
-/// `sounds` : nom dans l'archive, fichier d'origine. Écrit à côté puis renomme : une panne n'abîme pas l'ancien fichier.
-pub fn save(path: &Path, project: &str, preview: Option<Preview>, sounds: &[(String, PathBuf)]) -> Result<(), String> {
+/// Ce qu'on range sous un nom de l'archive : un fichier tel quel, ou des octets déjà prêts.
+pub enum Content {
+    File(PathBuf),
+    Bytes(Vec<u8>),
+}
+
+/// `sounds` : nom dans l'archive, contenu. Écrit à côté puis renomme : une panne n'abîme pas l'ancien fichier.
+pub fn save(path: &Path, project: &str, preview: Option<Preview>, sounds: &[(String, Content)]) -> Result<(), String> {
     let draft = path.with_extension("gwerr.tmp");
     let done = write(&draft, project, preview, sounds).and_then(|_| fs::rename(&draft, path).map_err(|e| format!("Impossible d'enregistrer : {e}")));
     if done.is_err() {
@@ -51,7 +57,7 @@ pub fn save(path: &Path, project: &str, preview: Option<Preview>, sounds: &[(Str
     done
 }
 
-fn write(path: &Path, project: &str, preview: Option<Preview>, sounds: &[(String, PathBuf)]) -> Result<(), String> {
+fn write(path: &Path, project: &str, preview: Option<Preview>, sounds: &[(String, Content)]) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("Impossible d'enregistrer : {e}");
     let mut file = std::io::BufWriter::new(File::create(path).map_err(fail)?);
     let (mut directory, mut at, mut count) = (Vec::new(), 0u64, 0u16);
@@ -91,7 +97,10 @@ fn write(path: &Path, project: &str, preview: Option<Preview>, sounds: &[(String
     }
     for (name, source) in sounds {
         entry_extension(name)?;
-        add(name, &fs::read(source).map_err(|e| format!("Son introuvable : {} ({e})", source.display()))?)?;
+        match source {
+            Content::File(path) => add(name, &fs::read(path).map_err(|e| format!("Son introuvable : {} ({e})", path.display()))?)?,
+            Content::Bytes(data) => add(name, data)?,
+        }
     }
     let mut end = b"PK\x05\x06\0\0\0\0".to_vec();
     end.extend(count.to_le_bytes());
@@ -105,7 +114,7 @@ fn write(path: &Path, project: &str, preview: Option<Preview>, sounds: &[(String
 
 fn entry_extension(name: &str) -> Result<&'static str, String> {
     let ext = name.strip_prefix("sons/").and_then(|n| n.rsplit_once('.')).map(|(_, e)| e.to_ascii_lowercase());
-    AUDIO.into_iter().find(|a| Some(*a) == ext.as_deref()).ok_or_else(|| format!("Son inattendu dans le projet : {name}"))
+    AUDIO.into_iter().chain(["sf2"]).find(|a| Some(*a) == ext.as_deref()).ok_or_else(|| format!("Son inattendu dans le projet : {name}"))
 }
 
 pub struct Package {
@@ -216,7 +225,7 @@ mod tests {
         let dir = folder("voyage");
         let (sound, file) = (dir.join("prise.wav"), dir.join("Été.gwerr"));
         fs::write(&sound, b"du son").unwrap();
-        save(&file, "{\"name\":\"\u{c9}t\u{e9}\"}", Some(Preview { wav: b"extrait".to_vec(), from: 12.5 }), &[("sons/1 prise.wav".into(), sound.clone())]).unwrap();
+        save(&file, "{\"name\":\"\u{c9}t\u{e9}\"}", Some(Preview { wav: b"extrait".to_vec(), from: 12.5 }), &[("sons/1 prise.wav".into(), Content::File(sound.clone()))]).unwrap();
         fs::remove_file(&sound).unwrap();
 
         let mut p = Package::open(&file).unwrap();
@@ -234,7 +243,7 @@ mod tests {
         let dir = folder("panne");
         let file = dir.join("a.gwerr");
         save(&file, "un", None, &[]).unwrap();
-        assert!(save(&file, "deux", None, &[("sons/x.wav".into(), dir.join("absent.wav"))]).is_err());
+        assert!(save(&file, "deux", None, &[("sons/x.wav".into(), Content::File(dir.join("absent.wav")))]).is_err());
         assert_eq!(Package::open(&file).unwrap().project().unwrap(), "un");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         fs::remove_dir_all(dir).unwrap();
@@ -248,9 +257,9 @@ mod tests {
         fs::write(&sound, b"0123456789").unwrap();
         // Un nom qui sort du dossier ou un programme déguisé en son : refusés dès l'écriture, et à la lecture.
         for name in ["../x.wav", "sons/x.exe", "x.wav"] {
-            assert!(save(&file, "{}", None, &[(name.into(), sound.clone())]).is_err(), "{name}");
+            assert!(save(&file, "{}", None, &[(name.into(), Content::File(sound.clone()))]).is_err(), "{name}");
         }
-        save(&file, "{}", None, &[("sons/aaaaaaaa.wav".into(), sound.clone())]).unwrap();
+        save(&file, "{}", None, &[("sons/aaaaaaaa.wav".into(), Content::File(sound.clone()))]).unwrap();
         let good = fs::read(&file).unwrap();
         let swap = |from: &[u8], to: &[u8]| {
             let mut b = good.clone();

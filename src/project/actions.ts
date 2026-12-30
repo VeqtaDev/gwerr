@@ -9,6 +9,7 @@ import { done, fail, tell, undoable, warn } from '@/lib/say'
 import { emptyProject } from './demo'
 import { FOREIGN, isForeign, readForeign, settle } from './import'
 import { pack, unpack } from './file'
+import { EXTENSIONS, fonts, fontsOf, hold, isFont, keepFonts } from './fonts'
 import { midiTrack, readMidi } from './midi-file'
 import { addBus, addSound, addTrack, edit, editTrack, findClip, get, load, missingSounds, removeBus, removeTrack, resend, set } from './store'
 import { placeTake } from './take'
@@ -182,12 +183,12 @@ async function write(as: boolean, full: boolean): Promise<boolean> {
     const project = target === before.path ? open : { ...open, name: fileName(target) }
     // Au pire, on écrit leurs derniers réglages connus : un plugin muet n'empêche pas d'enregistrer.
     await readStates().catch((e) => console.warn(e))
-    const { content, sounds: files } = pack(project, sounds)
+    const { content, sounds: files } = pack(project, sounds, fonts())
     await engine.save(target, project, content, files, full)
     // Des changements ont pu arriver pendant l'écriture : ils restent à enregistrer.
     set((s) => ({ path: target, saved: project, project: s.project === open ? project : { ...s.project, name: project.name }, dirty: s.project !== open }))
     remember(target)
-    const lost = missingSounds(project, sounds).length
+    const lost = lostOf(project).length
     if (lost) warn(`« ${project.name} » enregistré, mais il manque ${many(lost, 'son')}`, 'Le fichier garde les clips, sans ce qu’ils jouaient.', { label: 'Retrouver…', run: relink })
     else done(`« ${project.name} » enregistré`, { id: 'enregistrer', action: before.path === target ? undefined : shown(target) })
     return true
@@ -202,34 +203,53 @@ export const rename = (what: string, name: string) => edit((p) => {
   if (at) at.name = name.trim().slice(0, what === 'project' ? 80 : 40) || at.name
 })
 
-/** Recharge les fichiers audio qu'un projet utilise ; ceux qui manquent restent silencieux. */
+/** Tout ce que le projet joue et qu'on ne trouve pas : des sons, et des soundfonts. */
+export const lostOf = (project: Project, sounds = get().sounds, known: Record<string, unknown> = fonts()) => [...missingSounds(project, sounds), ...fontsOf(project).filter((f) => !known[f])]
+
+/** Recharge les fichiers qu'un projet utilise ; ceux qui manquent restent silencieux. */
 export async function loadSounds() {
-  const wanted = missingSounds(get().project, get().sounds)
+  const wanted = lostOf(get().project)
   if (!wanted.length) return
-  const results = await Promise.allSettled(wanted.map((path) => engine.importAudio(path)))
-  const found = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+  const results = await Promise.allSettled(wanted.map(async (path) => {
+    if (!isFont(path)) return engine.importAudio(path)
+    hold(await engine.fonts.load(path), false)
+    return null
+  }))
+  const read = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+  const found = read.filter((x) => x !== null)
   set((s) => ({ sounds: { ...s.sounds, ...Object.fromEntries(found.map((x) => [x.id, x])) } }))
   resend()
-  const lost = wanted.length - found.length
+  const lost = wanted.length - read.length
   if (lost) warn(lost > 1 ? `${lost} sons introuvables` : 'Un son est introuvable', 'Leurs clips restent en place, muets, en attendant.', { label: 'Retrouver…', run: relink })
 }
 /** Redonne leur fichier aux clips qui l'ont perdu, par le nom ; un seul son perdu accepte n'importe quel fichier. */
 export async function relink() {
   try {
-    const lost = missingSounds(get().project, get().sounds)
+    const lost = lostOf(get().project)
     if (!lost.length) return done('Tous les sons sont là')
-    const paths = await choose(AUDIO)
+    const paths = await choose([{ name: 'Sons et soundfonts', extensions: [...SOUNDS, ...EXTENSIONS] }])
     if (!paths.length) return
     const pairs = lost.flatMap((id) => {
       const path = paths.find((p) => fileName(p).toLowerCase() === fileName(id).toLowerCase()) ?? (lost.length === 1 && paths.length === 1 ? paths[0] : undefined)
       return path ? [[id, path] as const] : []
     })
-    const now = new Map<string, Sound>()
-    for (const [id, path] of pairs) now.set(id, await engine.importAudio(path))
-    set((s) => ({ sounds: { ...s.sounds, ...Object.fromEntries([...now.values()].map((x) => [x.id, x])) } }))
+    const now = new Map<string, { id: string }>()
+    for (const [id, path] of pairs) {
+      if (isFont(id) !== isFont(path)) continue
+      if (isFont(path)) {
+        const font = await engine.fonts.import(path)
+        hold(font, true)
+        now.set(id, font)
+      } else {
+        const sound = await engine.importAudio(path)
+        set((s) => ({ sounds: { ...s.sounds, [sound.id]: sound } }))
+        now.set(id, sound)
+      }
+    }
     edit((p) => p.tracks.forEach((t) => {
       for (const c of t.clips) if (c.sample) c.sample = now.get(c.sample)?.id ?? c.sample
       if (t.instrument.kind === 'drums') for (const x of t.instrument.pads) x.sound = now.get(x.sound)?.id ?? x.sound
+      if (t.instrument.kind === 'sampler') t.instrument.font = now.get(t.instrument.font)?.id ?? t.instrument.font
     }))
     if (now.size === lost.length) done(now.size > 1 ? `${now.size} sons retrouvés` : 'Son retrouvé')
     else warn(now.size ? `${now.size} sur ${lost.length} retrouvés` : 'Aucun de ces fichiers ne correspond', `Il manque encore : ${lost.filter((id) => !now.has(id)).slice(0, 3).map(fileName).join(', ')}${lost.length - now.size > 3 ? '…' : '.'}`, { label: 'Retrouver…', run: relink })
@@ -403,6 +423,7 @@ export async function dropFiles(list: File[], at?: number) {
   const project = list.find((f) => kind(f) === 'gwerr' || FOREIGN.includes(kind(f)))
   const sounds = list.filter((f) => SOUNDS.includes(kind(f)))
   const midi = list.filter((f) => /^midi?$/.test(kind(f)))
+  const soundfonts = list.filter((f) => isFont(f.name))
   try {
     if (project && native && kind(project) !== 'gwerr') return void tell('Choisis-le plutôt dans la liste', 'Gwerr a besoin de savoir où est ce projet pour retrouver ses sons.', { label: 'Choisir…', run: () => importProject() })
     if (project) {
@@ -411,7 +432,8 @@ export async function dropFiles(list: File[], at?: number) {
     }
     if (sounds.length) await addSounds(native ? await Promise.all(sounds.map(async (f) => engine.keepSound(f.name, new Uint8Array(await f.arrayBuffer())))) : dropInPage(sounds), at)
     for (const f of midi) await readMidiFile(f)
-    if (!sounds.length && !midi.length) tell('Gwerr ne lit pas ce fichier', 'Dépose un projet (.gwerr, .flp, .rpp, .als), un son (WAV, MP3, FLAC, OGG, M4A) ou un fichier MIDI.')
+    if (soundfonts.length) await keepFonts(soundfonts, dropInPage)
+    if (!sounds.length && !midi.length && !soundfonts.length) tell('Gwerr ne lit pas ce fichier', 'Dépose un projet (.gwerr, .flp, .rpp, .als), un son (WAV, MP3, FLAC, OGG, M4A), une soundfont (.sf2) ou un fichier MIDI.')
   } catch (e) {
     fail('Ce fichier n’a pas pu être ajouté', e)
   }

@@ -5,7 +5,7 @@ import { clock, engine, onFrame } from '@/lib/engine'
 import { dropFiles } from '@/project/actions'
 import { addMarker, removeMarker, stretchClip } from '@/project/editing'
 import { ordered, panWithWheel, type Box } from '@/lib/pan'
-import { PRESETS } from '@/project/presets'
+import { presetOf } from '@/project/fonts'
 import { addClip, addPreset, addSound, edit, editBus, editTrack, endGesture, get, openClip, selectTrack, set, soundClip, useStore } from '@/project/store'
 import { BEATS_PER_BAR, clamp, clipEnd, MAX_TRACKS, projectEnd, readTempo, uid, playedAs, type Bus, type Clip, type Track } from '@/project/types'
 import { CurveLane } from './CurveLane'
@@ -309,7 +309,7 @@ export function Arrangement({ left, right, bottom }: { left: number; right: numb
     const { beat, row } = dropAt(e)
     // Des fichiers venus du bureau : ils se posent là où on les lâche.
     if (e.dataTransfer.files.length) return void dropFiles([...e.dataTransfer.files], beat)
-    const preset = PRESETS.find((p) => p.id === e.dataTransfer.getData(DRAG.preset))
+    const preset = presetOf(e.dataTransfer.getData(DRAG.preset))
     if (preset) return void addPreset(preset)
     const plugin = useRack.getState().shelf?.plugins.find((p) => p.class === e.dataTransfer.getData(DRAG.plugin))
     if (plugin) {

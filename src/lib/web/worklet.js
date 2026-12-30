@@ -25,6 +25,11 @@ class Gwerr extends AudioWorkletProcessor {
       const to = new Float32Array(x.memory.buffer, at, left.length * 2)
       to.set(left); to.set(right, left.length)
       x.add_sound(number, rate)
+    } else if (kind === 'demo') { this.numbers(a[0]); x.demo() }
+    else if (kind === 'font') {
+      const at = x.file(a[1].length)
+      new Uint8Array(x.memory.buffer, at, a[1].length).set(a[1])
+      x.add_font(a[0])
     } else if (kind === 'tuning') this.tuning = a[0]
     else if (kind === 'record') { this.tape = []; x.record() }
     else if (kind === 'finish') {

@@ -1,5 +1,5 @@
 /** Lit un fichier MIDI standard (`.mid`) : une piste Gwerr par canal joué. */
-import { PRESETS, trackFrom } from './presets'
+import { midiPreset, presetById, trackFrom } from './presets'
 import { BEATS_PER_BAR, uid, type Note, type Track } from './types'
 
 export type MidiPart = { name: string; drums: boolean; program: number; notes: Note[] }
@@ -81,11 +81,7 @@ export function readMidi(data: ArrayBuffer): { bpm: number | null; parts: MidiPa
   return { bpm: bpm && Math.min(400, Math.max(20, Math.round(bpm * 100) / 100)), parts: [...parts.values()] }
 }
 
-/** L'instrument d'usine le plus proche du numéro General MIDI. */
-function presetFor(p: MidiPart) {
-  const id = p.drums ? 'drums' : p.program < 24 ? 'keys' : p.program < 32 ? 'pluck' : p.program < 40 ? 'bass' : p.program < 56 ? 'pad' : p.program < 88 ? 'lead' : p.program < 104 ? 'pad' : 'pluck'
-  return PRESETS.find((x) => x.id === id)!
-}
+const presetFor = (p: MidiPart) => (p.drums ? presetById('drums') : midiPreset(p.program))
 
 export const midiTrack = (part: MidiPart) => (slot: number): Track => {
   const preset = presetFor(part)

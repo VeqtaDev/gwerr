@@ -68,7 +68,7 @@ export function Knob({ label, value, onChange, format, reset, origin, size = 46,
     painter: paintDial,
     values: ([t], ink) => ({ c, r, t, from: origin === undefined ? 0 : toTravel(origin, range), ink, x: at(t)[0], y: at(t)[1], dot: 11 }),
   })
-  const scrub = useScrub({ travel, onTravel: (t) => onChange(fromTravel(t, range)), onReset: () => onChange(reset), onHold: (h) => { press(h); setHeld(h) } })
+  const scrub = useScrub({ travel, onTravel: (t) => onChange(fromTravel(t, range)), onReset: () => onChange(reset), onHold: (h) => { press(h); setHeld(h) }, key: Math.max(0.02, (range.step ?? 0) / (range.max - range.min)) })
   return (
     <div className="flex w-16 flex-col items-center gap-1">
       <div

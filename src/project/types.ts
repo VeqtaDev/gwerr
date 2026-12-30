@@ -8,9 +8,25 @@ export type SynthParams = {
   waveA: Wave; waveB: Wave; mix: number; detune: number; octave: number
   cutoff: number; resonance: number; envAmount: number
   attack: number; decay: number; sustain: number; release: number
+  /** Absents d'un ancien projet : sans effet. Voir engine/src/model.rs. */
+  voices?: number; spread?: number; width?: number; sub?: number; noise?: number; filterDecay?: number; steep?: boolean; pwm?: number; vibrato?: number; drive?: number
 }
+export type FmOp = { ratio: number; detune: number; level: number; attack: number; decay: number; sustain: number; release: number; touch: number }
+/** Le synthé FM à quatre opérateurs. `algorithm` : qui module qui, de 0 à 7. */
+export type FmParams = { algorithm: number; feedback: number; vibrato: number; ops: [FmOp, FmOp, FmOp, FmOp] }
+/** Les retouches d'un instrument échantillonné. `release` multiplie sa durée. */
+export type SamplerParams = { attack: number; release: number; cutoff: number; tune: number }
+/** La « soundfont » des instruments d'usine (engine/src/acoustic.rs). */
+export const HOUSE = 'gwerr'
 export type Pad = { sound: string; gain: number; tune: number }
-export type Instrument = { kind: 'drums'; pads: Pad[] } | { kind: 'synth'; params: SynthParams } | { kind: 'audio' } | { kind: 'plugin'; plugin: Plug }
+/** `preset` : l'instrument de la bibliothèque dont il vient, pour l'affichage. `font` : le fichier de la soundfont, ou HOUSE. */
+export type Instrument =
+  | { kind: 'drums'; pads: Pad[]; preset?: string }
+  | { kind: 'synth'; params: SynthParams; preset?: string }
+  | { kind: 'fm'; params: FmParams; preset?: string }
+  | { kind: 'sampler'; font: string; bank: number; program: number; params: SamplerParams; preset?: string }
+  | { kind: 'audio' }
+  | { kind: 'plugin'; plugin: Plug }
 /** Un plugin VST3 posé dans le projet. `class` : son identifiant ; on ne garde jamais où est son fichier. */
 export type Plug = {
   id: string; on: boolean; class: string; name: string; vendor: string
@@ -58,6 +74,8 @@ export type Track = {
   name: string; color: ColorName; instrument: Instrument
   volume: number; pan: number; mute: boolean; solo: boolean
   eqLow: number; eqMid: number; eqHigh: number; reverb: number; delay: number
+  /** Élargit et fait onduler le son, de 0 à 1. */
+  chorus?: number
   amp?: Amp
   input?: Input
   automation?: Lane[]
@@ -82,8 +100,9 @@ export type Project = {
 export type Marker = { id: string; beat: number; name: string }
 export type Sound = { id: string; name: string; seconds: number; peaks: number[]; factory: boolean }
 
-/** Ce que ses clips contiennent : des notes, des coups, ou du son. Un instrument VST se joue comme un synthé. */
-export const playedAs = (t: Track): 'drums' | 'synth' | 'audio' => (t.instrument.kind === 'plugin' ? 'synth' : t.instrument.kind)
+/** Ce que ses clips contiennent : des notes, des coups, ou du son. */
+export const plays = (i: Instrument): 'drums' | 'synth' | 'audio' => (i.kind === 'drums' || i.kind === 'audio' ? i.kind : 'synth')
+export const playedAs = (t: Track) => plays(t.instrument)
 
 export const BEATS_PER_BAR = 4
 export const MAX_TRACKS = 64

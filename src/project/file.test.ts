@@ -65,6 +65,6 @@ test('un fichier .mid donne ses pistes, son tempo et ses percussions', () => {
   expect(bpm).toBe(100)
   expect(parts.map((p) => [p.name, p.drums, p.notes.map((n) => [n.start, n.length, n.pitch])])).toEqual([['Basse', false, [[0, 1, 40], [1, 2, 43]]], ['', true, [[0, 0.5, 0]]]])
   const bass = midiTrack(parts[0])(3)
-  expect([bass.id, bass.name, bass.instrument.kind, bass.clips[0].length]).toEqual([3, 'Basse', 'synth', 4])
+  expect([bass.id, bass.name, bass.instrument.kind, bass.clips[0].length]).toEqual([3, 'Basse', 'sampler', 4])
   expect(() => readMidi(new Uint8Array(20).buffer)).toThrow('pas un fichier MIDI')
 })

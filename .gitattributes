@@ -1,2 +1,4 @@
 # Les mêmes fins de ligne partout : server/ part sur un serveur Linux.
 * text=auto eol=lf
+# Les soundfonts dépassent la limite de GitHub par fichier : Git LFS les garde.
+*.sf2 filter=lfs diff=lfs merge=lfs -text

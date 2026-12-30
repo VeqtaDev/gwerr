@@ -3,13 +3,15 @@ import { openMenu, write, type Entry } from '@/components/gwerr/ContextMenu'
 import { beatNow, choose, engine, native } from '@/lib/engine'
 import { togglePreview } from '@/lib/player'
 import { fail, tell } from '@/lib/say'
-import { deleteBus, deleteTrack, forget, importAudio, newBus, openProject, reveal, setInput, tooMany, toStart } from '@/project/actions'
+import { ask, deleteBus, deleteTrack, forget, importAudio, newBus, openProject, reveal, setInput, tooMany, toStart } from '@/project/actions'
 import { canAutomate, laneOf, PARAMS } from '@/project/automation'
 import * as ed from '@/project/editing'
 import { arpeggiate, chop, glue, humanize, legato, quantize, rotate, strum, transpose } from '@/project/notes'
-import { PRESETS } from '@/project/presets'
+import { dropFont, fontPresets, fonts, originOf, usersOf, type Font } from '@/project/fonts'
+import { fits, giveTo, listen } from '@/project/listen'
+import { GROUPS, PRESETS, type Preset } from '@/project/presets'
 import { addClip, addPreset, addSound, edit, editBus, editClip, editTrack, findClip, get, openClip, route, selectTrack, set, soundClip, splitAt } from '@/project/store'
-import { COLOR_LABELS, COLORS, readTempo, type Bus, type ColorName, type Param, type Sound, type Track } from '@/project/types'
+import { COLOR_LABELS, COLORS, playedAs, readTempo, type Bus, type ColorName, type Param, type Sound, type Track } from '@/project/types'
 import { COMMANDS, showCurve } from './Toolbar'
 
 type At = Parameters<typeof openMenu>[0]
@@ -71,7 +73,7 @@ export function laneMenu(e: At, track: Track | undefined, beat: number) {
     !!track && { label: `Piste « ${track.name} »`, items: trackItems(track) },
   ])
 }
-const newTracks = (): Entry[] => PRESETS.map((p) => ({ label: p.name, run: () => added(addPreset(p)) }))
+const newTracks = (): Entry[] => GROUPS.map((g) => ({ label: g.name, items: PRESETS.filter((p) => p.group === g.id).map((p) => ({ label: p.name, run: () => added(addPreset(p)) })) }))
 
 function trackItems(track: Track): Entry[] {
   const { project } = get()
@@ -166,6 +168,12 @@ export function rollMenu(e: At, beat: number, pattern: number) {
   ])
 }
 
+/** Les percussions d'usine, par familles : leur identifiant dit laquelle. */
+export const SOUND_GROUPS = [
+  { name: 'Grosses caisses', has: /^kick/ }, { name: 'Caisses claires et claps', has: /^(snare|clap|snap|rim)/ }, { name: 'Charleys et cymbales', has: /^(hat|ride|crash$)/ },
+  { name: 'Percussions', has: /^(shaker|tambourine|tom|conga|bell|triangle)/ }, { name: 'Effets', has: /^(riser|crash-reverse|impact|vinyl)/ },
+]
+
 /** Une ligne du séquenceur : son nom, ou une case vide. */
 export function padMenu(e: At, track: Track, row: number) {
   set({ pad: row })
@@ -182,7 +190,7 @@ export function padMenu(e: At, track: Track, row: number) {
     { label: 'Au hasard', run: () => ed.fillRow(1, 0.4) },
     { label: 'Décaler toutes les lignes', items: [{ label: 'À gauche', keys: 'Ctrl Maj ←', run: () => ed.applyTool(rotate(-1)) }, { label: 'À droite', keys: 'Ctrl Maj →', run: () => ed.applyTool(rotate(1)) }] },
     '-',
-    { label: 'Changer le son', items: Object.values(sounds).filter((s) => s.factory).map((s) => ({ label: s.name, on: s.id === pad?.sound, run: () => { swap(s.id); engine.audition(s.id) } })) },
+    { label: 'Changer le son', items: SOUND_GROUPS.map((g) => ({ label: g.name, items: Object.values(sounds).filter((s) => s.factory && g.has.test(s.id)).map((s) => ({ label: s.name, on: s.id === pad?.sound, run: () => { swap(s.id); engine.audition(s.id) } })) })) },
     { label: 'Prendre un de mes fichiers…', run: () => pickSound(swap) },
     '-',
     { label: 'Vider la ligne', danger: true, run: () => ed.fillRow(0) },
@@ -231,14 +239,35 @@ export function soundMenu(e: At, sound: Sound) {
     !!drums && drums.instrument.kind === 'drums' && { label: `Mettre sur un pad de « ${drums.name} »`, items: drums.instrument.pads.map((p, i) => ({ label: get().sounds[p.sound]?.name ?? p.sound, on: p.sound === sound.id, run: () => editTrack(drums.id, (t) => { if (t.instrument.kind === 'drums') t.instrument.pads[i].sound = sound.id }) })) },
   ])
 }
-export function presetMenu(e: At, id: string) {
-  const preset = PRESETS.find((p) => p.id === id)!
+export function presetMenu(e: At, preset: Preset) {
   const track = get().project.tracks.find((t) => t.id === get().track)
-  // Remplacer garde les clips : il faut le même genre d'instrument, sinon ils n'auraient plus de sens.
-  const fits = !!track && track.instrument.kind === 'synth' && preset.instrument.kind === 'synth'
   openMenu(e, [
+    preset.group !== 'input' && { label: 'Écouter', run: () => listen(preset) },
+    '-',
     { label: 'Ajouter une piste', run: () => added(addPreset(preset)) },
-    fits && { label: `Donner ce son à « ${track.name} »`, run: () => editTrack(track.id, (t) => void (t.instrument = structuredClone(preset.instrument))) },
+    fits(track, preset) && { label: `Mettre sur « ${track!.name} »`, run: () => giveTo(track!, preset) },
+  ])
+}
+export function fontMenu(e: At, font: Font) {
+  const n = usersOf(font.id).length
+  openMenu(e, [
+    native && { label: 'Voir le fichier', run: () => reveal(font.id) },
+    '-',
+    font.shipped ? { label: 'Livrée avec Gwerr', off: true } : { label: 'Retirer de la bibliothèque', danger: true, run: async () => {
+      const ok = await ask({ title: `Retirer « ${font.name} » ?`, text: `${n ? `${n > 1 ? `${n} pistes de ce projet la jouent : elles seront muettes. ` : 'Une piste de ce projet la joue : elle sera muette. '}` : ''}Ton fichier d’origine reste où il est, et les projets déjà enregistrés gardent leurs instruments.`, main: 'Retirer' })
+      if (ok === 'main') await dropFont(font.id)
+    } },
+  ])
+}
+
+/** L'instrument d'une piste, choisi dans toute la bibliothèque ; chacun s'entend dès qu'on le prend. */
+export function instrumentMenu(e: At, track: Track) {
+  const now = originOf(track.instrument)?.id
+  const row = (p: Preset): Entry => ({ label: p.name, on: p.id === now, run: () => { giveTo(track, p); if (!get().playing) void listen(p) } })
+  const families = GROUPS.map((g) => ({ label: g.name, items: PRESETS.filter((p) => p.group === g.id && fits(track, p)).map(row) }))
+  openMenu(e, [
+    ...families.filter((f) => f.items.length),
+    ...(playedAs(track) === 'synth' ? Object.values(fonts()).filter((f) => f.mine).map((f) => ({ label: f.name, items: fontPresets(f).map(row) })) : []),
   ])
 }
 

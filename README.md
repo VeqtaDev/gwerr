@@ -2,7 +2,7 @@
 
 DAW de bureau : moteur audio en Rust, fenêtre Tauri, interface React + TypeScript.
 
-- `engine/` : le moteur audio, sans dépendance à la fenêtre. Séquence, synthé, batterie, ampli guitare, accordeur, prises, effets, export WAV, format `.gwerr`.
+- `engine/` : le moteur audio, sans dépendance à la fenêtre. Séquence, synthés, instruments, batterie, soundfonts, ampli guitare, accordeur, prises, effets, export WAV, format `.gwerr`.
 - `engine/web/` : le même moteur en WebAssembly, pour la version navigateur (`src/lib/preview.ts`, `src/lib/web/`).
 - `src-tauri/` : la fenêtre, les cartes son, les claviers MIDI et les fichiers.
 - `plugins/` : l'hôte des plugins VST3. `plugins/essai/` est un plugin de test, jamais livré.
@@ -27,7 +27,7 @@ Smart App Control (Windows 11) bloque les programmes que `cargo` fabrique pendan
 
 ## Le format `.gwerr`
 
-Un ZIP sans compression : `projet.json` (pistes, clips, notes, réglages), `sons/` (tous les fichiers audio utilisés), `apercu.wav` et `apercu.txt` (l'extrait de l'accueil et la seconde où il commence). Un projet se suffit à lui-même : on l'envoie, il s'ouvre ailleurs. Tout projet ouvert passe par `unpack` (`src/project/file.ts`), qui borne chaque valeur et n'ouvre jamais un micro ni un fichier hors du paquet.
+Un ZIP sans compression : `projet.json` (pistes, clips, notes, réglages), `sons/` (tous les fichiers audio et instruments utilisés), `apercu.wav` et `apercu.txt` (l'extrait de l'accueil et la seconde où il commence). Un projet se suffit à lui-même : on l'envoie, il s'ouvre ailleurs. Tout projet ouvert passe par `unpack` (`src/project/file.ts`), qui borne chaque valeur et n'ouvre jamais un micro ni un fichier hors du paquet.
 
 ## Dans le navigateur
 
@@ -41,9 +41,23 @@ Le vrai moteur joue, on importe, on enregistre au clavier et au micro, on enregi
 - Un fichier s'écrit à côté puis remplace l'ancien : une coupure n'abîme rien.
 - `src/lib/guard.ts` veille sur la fermeture, les pannes, la carte son, une deuxième fenêtre et les fichiers lâchés.
 
+## Instruments
+
+Les instruments de Gwerr sont calculés par le moteur, sans aucun enregistrement : rien à créditer, rien à payer. La soundfont livrée à côté est un cas à part, voir plus bas.
+
+- `synth.rs` (soustractif, jusqu'à sept voix), `fm.rs` (quatre opérateurs), `acoustic.rs` (piano, cordes, vents, lames… fabriqués à la première note, puis joués comme une soundfont), `sounds.rs` (percussions et effets).
+- `src/project/presets.ts` les range par familles et les règle. Un test rend chaque instrument et vérifie qu'il s'entend sans saturer.
+- Un clic dans la bibliothèque fait entendre une phrase du bon genre, ou les notes de la piste choisie (`src/project/listen.ts`), à part du morceau. Rien n'entre dans le projet avant un double-clic, Entrée ou un bouton.
+
+### Soundfonts
+
+Un `.sf2` ajouté est copié dans le dossier de Gwerr (dans la version navigateur, gardé par le navigateur). Un projet enregistré n'emporte que les instruments qu'il joue : `Font::part`, `engine/src/sf2.rs`. Beaucoup reprennent des sons de jeux, et c'est à chacun d'en vérifier les droits avant de publier ou de vendre.
+
+`src-tauri/soundfonts/` est livré avec Gwerr, à côté du programme. Il contient `STH.sf2` (« Sonic 1/2/3/K Instruments », 293 instruments, assemblée par William Borges dos Santos, [musical-artifacts.com/artifacts/6271](https://musical-artifacts.com/artifacts/6271)), gardé par Git LFS : `git lfs pull` après un clone. **Ses sons viennent des jeux Sonic de Sega : à vérifier, ou à retirer de ce dossier, avant de distribuer Gwerr.** Le dossier vidé, il faut aussi ôter `resources` de `tauri.conf.json`.
+
 ## Courbes
 
-La touche A montre la courbe d'un réglage sur chaque piste et chaque bus : volume, balance, réverb, écho, filtre des synthés (`src/project/automation.ts`, lues par `engine/src/mixer.rs`).
+La touche A montre la courbe d'un réglage sur chaque piste et chaque bus : volume, balance, réverb, écho, filtre des synthés et des instruments (`src/project/automation.ts`, lues par `engine/src/mixer.rs`).
 
 ## Glissés, étirement, bus
 

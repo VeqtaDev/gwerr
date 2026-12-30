@@ -3,11 +3,12 @@
  * la page. Ce qui touche au disque et aux cartes son reste à l'application.
  */
 import type { Take } from '@/project/take'
-import type { Project, Sound } from '@/project/types'
+import type { Font } from '@/project/fonts'
+import { HOUSE, type Project, type Sound } from '@/project/types'
 import type { Card, Devices, Tick } from './engine'
 import { Cancelled } from './explain'
 import { shelf } from './shelf'
-import { encode, soundNumber } from './web/encode'
+import { encode, partKey, soundNumber } from './web/encode'
 import { crc32, floatWav, readPackage, writePackage, type Opened } from './web/package'
 import workletUrl from './web/worklet.js?url&no-inline'
 
@@ -127,11 +128,26 @@ export async function tidyShelf(used: Set<string>) {
 
 type Stock = { number: number; rate: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; sound: Sound }
 
+/** Celle que Gwerr apporte. Le serveur de développement la donne ; une page mise en ligne s'en passe. */
+const SHIPPED = '/src-tauri/soundfonts/STH.sf2'
+async function shippedFont() {
+  if (!import.meta.env.DEV) return
+  // Gardée par le navigateur : la relire du serveur retarderait chaque ouverture de plusieurs secondes.
+  const kept = await shelf.get<File>(`livrée:${SHIPPED}`).catch(() => undefined)
+  if (kept) return kept
+  const file = new File([await (await fetch(SHIPPED)).blob()], 'STH.sf2')
+  void shelf.put(`livrée:${SHIPPED}`, file).catch(() => {})
+  return file
+}
+
 export function previewEngine(send: (t: Tick) => void) {
   let compiled: Promise<WebAssembly.Module> | null = null
   const module = () => (compiled ??= fetch(new URL('./web/moteur.wasm', import.meta.url)).then(async (r) => WebAssembly.compile(await r.arrayBuffer())).catch((e) => { compiled = null; throw e }))
   const stock = new Map<string, Stock>()
   const numbers = new Map<string, number>()
+  /** Les instruments pris dans des soundfonts : un petit fichier chacun, connu du moteur et de sa copie. */
+  const parts = new Map<string, Uint8Array<ArrayBuffer>>()
+  const fontNumbers = new Map<string, number>()
   let context: AudioContext | null = null
   let node: AudioWorkletNode | null = null
   let micro: MediaStream | null = null
@@ -182,6 +198,7 @@ export function previewEngine(send: (t: Tick) => void) {
   }
   async function restart() {
     waiting = [...stock.values()].map((s) => ['sound', s.number, s.rate, s.left, s.right])
+    for (const [key, data] of parts) waiting.push(['font', numbers.get(key), data])
     if (last.project) waiting.push(['project', encode(last.project, numbers)])
     waiting.push(['target', last.target])
     await start()
@@ -238,7 +255,50 @@ export function previewEngine(send: (t: Tick) => void) {
       handed.add(id)
       void d.ask('sound', [s.number, s.rate, s.left, s.right])
     }
+    for (const [key, data] of parts) {
+      if (handed.has(key)) continue
+      handed.add(key)
+      void d.ask('font', [numbers.get(key), data])
+    }
     return d
+  }
+
+  /* Les soundfonts : entières dans la copie du moteur, par morceaux dans celui qui joue. */
+  const fontFile = async (id: string) => files.get(id) ?? (id === SHIPPED ? await shippedFont() : undefined) ?? (await shelf.get<File>(`fonte:${id}`).catch(() => undefined)) ?? (await shelf.get<File>(`son:${id}`).catch(() => undefined))
+  async function font(id: string): Promise<Font> {
+    const file = await fontFile(id)
+    if (!file) throw new Error('Cette soundfont n’est plus à la portée de la page : importe-la à nouveau.')
+    files.set(id, file)
+    if (!fontNumbers.has(id)) fontNumbers.set(id, 1_000_000 + fontNumbers.size)
+    const d = await studio()
+    const told = (await d.ask('font', [fontNumbers.get(id), new Uint8Array(await file.arrayBuffer())])) as string
+    if (!told) throw new Error(`« ${file.name} » n’est pas une soundfont que Gwerr sait lire (.sf2).`)
+    handed.add(`fonte:${id}`)
+    const [name, ...rows] = told.split('\n')
+    return { id, shipped: id === SHIPPED, name: name || file.name.replace(/\.\w+$/, ''), presets: rows.filter(Boolean).map((r) => { const [bank, program, ...n] = r.split('\t'); return { bank: Number(bank), program: Number(program), name: n.join(' ') } }) }
+  }
+  async function extract(id: string, wanted: [number, number][]) {
+    const d = await studio()
+    if (!handed.has(`fonte:${id}`)) await font(id)
+    return new Uint8Array((await d.ask('font_part', [fontNumbers.get(id), wanted])) as ArrayBuffer)
+  }
+  /** Donne au moteur les instruments que ce projet joue et qu'il n'a pas encore. Un introuvable se tait. */
+  async function supply(project: Project) {
+    for (const { instrument: i } of project.tracks) {
+      if (i.kind !== 'sampler' || i.font === HOUSE || parts.has(partKey(i))) continue
+      const data = await extract(i.font, [[i.bank, i.program]]).catch(() => null)
+      if (!data?.length) continue
+      const key = partKey(i)
+      numbers.set(key, parts.size + 1)
+      parts.set(key, data)
+      post('font', numbers.get(key), data)
+    }
+  }
+  async function keepFont(path: string) {
+    const read = await font(path)
+    // Gardée pour les prochaines fois ; sans place, elle reste au moins jusqu'à la fermeture.
+    await shelf.put(`fonte:${path}`, files.get(path)).catch((e) => console.warn('Soundfont non gardée', e))
+    return read
   }
   const excerpt = async (project: Project) => (await (await studio()).ask('excerpt', [encode(project, numbers), 32_000, 20])) as { from: number; wav: ArrayBuffer }
 
@@ -296,10 +356,12 @@ export function previewEngine(send: (t: Tick) => void) {
   }
   async function save(path: string, project: Project, content: string, sounds: [string, string][]) {
     const data = await Promise.all(sounds.map(async ([name, id]): Promise<[string, Uint8Array<ArrayBuffer>]> => {
+      if (/\.sf2$/i.test(id)) return [name, await extract(id, project.tracks.flatMap(({ instrument: i }) => (i.kind === 'sampler' && i.font === id ? [[i.bank, i.program] as [number, number]] : [])))]
       const file = files.get(id) ?? (await shelf.get<File>(`son:${id}`).catch(() => undefined))
       if (!file) throw new Error('Un son du projet n’est plus à la portée de la page : importe-le à nouveau.')
       return [name, new Uint8Array(await file.arrayBuffer())]
     }))
+    await supply(project)
     const preview = project.tracks.some((t) => t.clips.length) ? await excerpt(project) : null
     await write(path, writePackage(content, preview, data))
     if (handles.has(path)) await recall(path, content, preview?.from ?? 0)
@@ -310,10 +372,23 @@ export function previewEngine(send: (t: Tick) => void) {
       // Le chemin vient du contenu : ouvrir deux fois le projet ne garde pas deux fois ses sons.
       const id = `page:/${crc.toString(16)}-${data.length}/${name.slice(5).replace(/^\d+ /, '')}`
       files.set(id, new File([data], id.split('/').at(-1)!))
+      if (/\.sf2$/i.test(id)) void shelf.put(`son:${id}`, files.get(id)).catch((e) => console.warn('Soundfont non gardée', e))
       return [name, id]
     })
     if (handles.has(path)) await recall(path, p.content, p.from)
     return { content: p.content, sounds }
+  }
+  /** Le dernier instrument demandé : un autre a pu l'être pendant que celui-ci se préparait. */
+  let asked: Project | null = null
+  async function demo(project: Project) {
+    asked = project
+    await start()
+    await context!.resume()
+    await supply(project)
+    if (project !== asked) return
+    const i = project.tracks[0].instrument
+    if (i.kind === 'sampler' && i.font !== HOUSE && !parts.has(partKey(i))) throw new Error('Cette soundfont n’est plus à la portée de la page : importe-la à nouveau.')
+    post('demo', encode(project, numbers))
   }
   const devices = (): Devices => ({
     drivers: [{ name: 'Navigateur', outputs: ['Sortie de Windows'], inputs: ['Entrée de Windows'] }],
@@ -322,7 +397,13 @@ export function previewEngine(send: (t: Tick) => void) {
 
   return (command: string, args: Record<string, unknown> = {}): unknown => {
     switch (command) {
-      case 'set_project': return (last.project = args.project as Project), post('project', encode(last.project, numbers))
+      case 'set_project': return (last.project = args.project as Project), supply(last.project).then(() => post('project', encode(args.project as Project, numbers)))
+      case 'demo': return demo(args.project as Project)
+      case 'demo_stop': return (asked = null), post('demo_stop')
+      case 'list_fonts': return shelf.keys('fonte:').catch(() => [] as string[]).then((keys) => Promise.all([SHIPPED, ...keys.map((k) => k.slice(6))].map((id) => font(id).catch(() => null)))).then((l) => l.filter((f) => f !== null))
+      case 'load_font': return font(args.path as string)
+      case 'import_font': return keepFont(args.path as string)
+      case 'drop_font': return shelf.drop(`fonte:${args.id}`).catch(() => {}).then(() => { files.delete(args.id as string); handed.delete(`fonte:${args.id}`); if (desk) void desk.ask('drop_font', [fontNumbers.get(args.id as string)]) })
       case 'play': return start().then(() => context!.resume()).then(() => post('play'))
       case 'pause': return post('pause')
       case 'seek': return post('seek', args.beat)
@@ -347,7 +428,7 @@ export function previewEngine(send: (t: Tick) => void) {
         const near = new Map([...files.keys()].map((p) => [base(p), p]))
         return (args.wanted as string[]).map((w) => near.get(base(w)) ?? null)
       }
-      case 'export_wav': return studio().then((d) => d.ask('export', [encode(args.project as Project, numbers)], args.progress as (part: number) => void)).then(async (data) => {
+      case 'export_wav': return supply(args.project as Project).then(studio).then((d) => d.ask('export', [encode(args.project as Project, numbers)], args.progress as (part: number) => void)).then(async (data) => {
         const wav = data as ArrayBuffer
         await write(args.path as string, new Blob([wav], { type: 'audio/wav' }))
         return (wav.byteLength - 44) / 6 / 48_000

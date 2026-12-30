@@ -2,13 +2,16 @@
 use crate::{
     amp::AmpUnit,
     bridge::Frame,
-    fx::{self, Echo, Eq, Limiter, Reverb, Squeeze},
+    acoustic,
+    fx::{self, Chorus, Echo, Eq, Limiter, Reverb, Squeeze},
     media::{Sample, Shared},
     midi::{self, Midi},
-    model::{Amp, Input, Instrument, Lane, Note, Param, Project, Slot, SynthParams, MAX_BUSES, MAX_TRACKS},
+    model::{Amp, Input, Instrument, Lane, Note, Param, Project, Slot, MAX_BUSES, MAX_TRACKS},
     plugin::{Cue, Line, Moment, Rig, Rigs, Signal, MOST},
+    sampler::Patch,
+    sf2::Font,
     stretch::Stretcher,
-    synth::{SampleVoice, SynthVoice},
+    synth::{SampleVoice, SynthVoice, Tone},
     tuner,
 };
 use rtrb::Producer;
@@ -24,7 +27,7 @@ const BLOCK: usize = MOST;
 /// Gestes envoyés aux plugins en un bloc, et notes qu'ils tiennent.
 const MAX_CUES: usize = 2_048;
 const MAX_HELD: usize = 1_024;
-const SYNTH_VOICES: usize = 48;
+const SYNTH_VOICES: usize = 96;
 const SAMPLE_VOICES: usize = 48;
 /// Clips étirés qui peuvent jouer en même temps sans se gêner.
 const STRETCHERS: usize = 64;
@@ -103,7 +106,7 @@ struct PadSound {
 }
 enum Source {
     Drums(Vec<PadSound>),
-    Synth(SynthParams),
+    Keys(Tone),
     Plugin(Arc<Rig>),
     Audio,
 }
@@ -118,6 +121,7 @@ struct CompiledTrack {
     eq: [f32; 3],
     reverb: f32,
     delay: f32,
+    chorus: f32,
     amp: Option<Amp>,
     input: Option<Input>,
     lanes: Lanes,
@@ -247,6 +251,28 @@ impl CompiledBus {
     }
 }
 
+/// Où trouver les sons et les instruments qu'un projet nomme.
+pub trait Stock {
+    fn sound(&self, id: &str) -> Option<Shared>;
+    /// Sans soundfont : seulement les instruments d'usine.
+    fn patch(&self, font: &str, _bank: u16, program: u16) -> Option<Arc<Patch>> {
+        if font == acoustic::FONT { acoustic::patch(program) } else { None }
+    }
+}
+impl Stock for HashMap<String, Shared> {
+    fn sound(&self, id: &str) -> Option<Shared> {
+        self.get(id).cloned()
+    }
+}
+impl Stock for (&HashMap<String, Shared>, &HashMap<String, Arc<Font>>) {
+    fn sound(&self, id: &str) -> Option<Shared> {
+        self.0.get(id).cloned()
+    }
+    fn patch(&self, font: &str, bank: u16, program: u16) -> Option<Arc<Patch>> {
+        self.1.get(font).map_or_else(|| self.0.patch(font, bank, program), |f| f.patch(bank, program))
+    }
+}
+
 /// Le projet préparé hors du fil audio : tout est trié et résolu.
 pub struct Compiled {
     bpm: f64,
@@ -269,11 +295,11 @@ impl Compiled {
     }
 
     /// Sans plugins : leurs pistes se taisent, leurs effets laissent passer.
-    pub fn new(p: &Project, sounds: &HashMap<String, Shared>) -> Self {
+    pub fn new(p: &Project, sounds: &impl Stock) -> Self {
         Self::with(p, sounds, &Rigs::new())
     }
 
-    pub fn with(p: &Project, sounds: &HashMap<String, Shared>, rigs: &Rigs) -> Self {
+    pub fn with(p: &Project, sounds: &impl Stock, rigs: &Rigs) -> Self {
         let solo = p.tracks.iter().any(|t| t.solo);
         let mut end = 0.0f64;
         let bpm = p.bpm.clamp(20.0, 400.0);
@@ -286,11 +312,11 @@ impl Compiled {
         }).collect();
         let mut tracks: Vec<_> = p.tracks.iter().filter(|t| t.id < MAX_TRACKS).map(|t| {
             let (mut events, mut glides, mut regions) = (Vec::new(), Vec::new(), Vec::new());
-            let sings = matches!(t.instrument, Instrument::Synth { .. });
+            let sings = matches!(t.instrument, Instrument::Synth { .. } | Instrument::Fm { .. } | Instrument::Sampler { .. });
             for c in t.clips.iter().filter(|c| !c.muted) {
                 end = end.max(c.start + c.length);
-                if let Some(sample) = c.sample.as_ref().and_then(|s| sounds.get(s)) {
-                    regions.push(Region { start: c.start, end: c.start + c.length, offset: c.offset, sample: sample.clone(), speed: c.tempo.filter(|t| *t > 0.0).map_or(1.0, |t| bpm / t), tune: 2f64.powf(c.tune / 12.0) });
+                if let Some(sample) = c.sample.as_ref().and_then(|s| sounds.sound(s)) {
+                    regions.push(Region { start: c.start, end: c.start + c.length, offset: c.offset, sample, speed: c.tempo.filter(|t| *t > 0.0).map_or(1.0, |t| bpm / t), tune: 2f64.powf(c.tune / 12.0) });
                 }
                 let pattern = if c.pattern > 0.01 { c.pattern } else { c.length.max(0.01) };
                 let (notes, pulls) = if sings { slides(&c.notes, pattern) } else { (c.notes.clone(), Vec::new()) };
@@ -318,8 +344,11 @@ impl Compiled {
                 sends[o] = 1.0;
             }
             let source = match &t.instrument {
-                Instrument::Drums { pads } => Source::Drums(pads.iter().map(|p| PadSound { sample: sounds.get(&p.sound).cloned(), gain: p.gain, speed: 2f64.powf(p.tune as f64 / 12.0), hat: p.sound.starts_with("hat-") }).collect()),
-                Instrument::Synth { params } => Source::Synth(*params),
+                Instrument::Drums { pads } => Source::Drums(pads.iter().map(|p| PadSound { sample: sounds.sound(&p.sound), gain: p.gain, speed: 2f64.powf(p.tune as f64 / 12.0), hat: p.sound.starts_with("hat-") }).collect()),
+                Instrument::Synth { params } => Source::Keys(Tone::Synth(*params)),
+                Instrument::Fm { params } => Source::Keys(Tone::Fm(*params)),
+                // Un instrument introuvable se tait, comme un son perdu.
+                Instrument::Sampler { font, bank, program, params } => sounds.patch(font, *bank, *program).map_or(Source::Audio, |p| Source::Keys(Tone::Sampler(p, *params))),
                 Instrument::Plugin { plugin } => rigs.get(&plugin.id).filter(|_| plugin.on).map_or(Source::Audio, |r| Source::Plugin(r.clone())),
                 Instrument::Audio => Source::Audio,
             };
@@ -339,6 +368,7 @@ impl Compiled {
                 eq: [t.eq_low, t.eq_mid, t.eq_high],
                 reverb: t.reverb,
                 delay: t.delay,
+                chorus: t.chorus.clamp(0.0, 1.0),
                 amp: t.amp,
                 input: t.input,
                 output,
@@ -375,6 +405,8 @@ pub enum Message {
     NoteOn { track: usize, pitch: u8, velocity: f32 },
     NoteOff { track: usize, pitch: u8 },
     Audition(Arc<Sample>),
+    /// Fait entendre un instrument à part du morceau, à la place du précédent ; aucun : silence.
+    Demo(Option<Box<Demo>>),
     /// La piste que le clavier MIDI joue.
     Target(Option<usize>),
     Midi(Midi),
@@ -420,6 +452,44 @@ impl Take {
 pub enum Returned {
     Project(Box<Compiled>),
     Take(Box<Take>),
+    Demo(Box<Demo>),
+}
+
+/// Un instrument qu'on essaie avant de le choisir. Il a son propre petit moteur : ni la lecture, ni les pistes, ni les
+/// effets du morceau n'en savent rien.
+pub struct Demo {
+    engine: Engine,
+    /// Images restantes.
+    left: usize,
+    fade: f32,
+}
+impl Demo {
+    pub fn new(mut compiled: Compiled, rate: f32) -> Box<Self> {
+        compiled.cycle = None;
+        compiled.metronome = false;
+        let seconds = compiled.end * 60.0 / compiled.bpm + 2.5;
+        let mut engine = Engine::new(rate, Arc::new(Status::new()));
+        engine.handle(Message::Project(Box::new(compiled)));
+        engine.settle(0.0);
+        engine.handle(Message::Play);
+        Box::new(Self { engine, left: (seconds * rate as f64) as usize, fade: 1.0 })
+    }
+    /// `going` : il s'efface parce qu'un autre prend sa place.
+    fn add(&mut self, going: bool, l: &mut [f32], r: &mut [f32]) {
+        if self.left == 0 || self.fade <= 0.0 {
+            return;
+        }
+        let n = l.len();
+        self.left = self.left.saturating_sub(n);
+        let (silence, mut a, mut b, mut c) = ([0.0; BLOCK], [0.0; BLOCK], [0.0; BLOCK], [0.0; BLOCK]);
+        self.engine.block([&silence[..n]; 2], &mut a[..n], &mut b[..n], &mut c[..n]);
+        let step = if going { 1.0 / (0.012 * self.engine.rate) } else { 0.0 };
+        for k in 0..n {
+            self.fade = (self.fade - step).max(0.0);
+            l[k] += a[k] * self.fade;
+            r[k] += b[k] * self.fade;
+        }
+    }
 }
 
 /// Ce qu'une piste garde d'un bloc à l'autre.
@@ -465,6 +535,10 @@ pub struct Engine {
     synths: Vec<SynthVoice>,
     samples: Vec<SampleVoice>,
     strips: Vec<Strip>,
+    choruses: Vec<Chorus>,
+    /// L'instrument à l'essai, et celui qu'il vient de remplacer.
+    demo: Option<Box<Demo>>,
+    leaving: Option<Box<Demo>>,
     buses: Vec<BusStrip>,
     stretchers: Vec<Stretcher>,
     /// Blocs joués, pour savoir quel étireur ne sert plus.
@@ -497,6 +571,9 @@ impl Engine {
             synths: (0..SYNTH_VOICES).map(|_| SynthVoice::silent()).collect(),
             samples: (0..SAMPLE_VOICES).map(|_| SampleVoice::silent()).collect(),
             strips: vec![Strip::default(); MAX_TRACKS],
+            choruses: vec![Chorus::new(); MAX_TRACKS],
+            demo: None,
+            leaving: None,
             buses: vec![BusStrip::default(); MAX_BUSES],
             stretchers: vec![Stretcher::idle(); STRETCHERS],
             turn: 0,
@@ -519,6 +596,22 @@ impl Engine {
             self.rate = rate;
             self.reverb = Reverb::new(rate);
             self.echo = Echo::new(rate);
+            (self.demo, self.leaving) = (None, None);
+        }
+    }
+
+    /// Les gains partent de zéro : on les pose avant la première image.
+    fn settle(&mut self, from: f64) {
+        for t in &self.project.tracks {
+            let mix = t.mix(from);
+            let strip = &mut self.strips[t.slot];
+            (strip.gain, strip.sends) = (mix.sides(), (mix.reverb, mix.delay));
+            (strip.direct, strip.buses) = (if t.output.is_some() { 0.0 } else { 1.0 }, t.sends);
+        }
+        for b in &self.project.buses {
+            let mix = b.mix(from);
+            let strip = &mut self.buses[b.slot];
+            (strip.gain, strip.sends, strip.feel) = (mix.sides(), (mix.reverb, mix.delay), (mix.drive, mix.squeeze));
         }
     }
 
@@ -529,8 +622,13 @@ impl Engine {
             Message::Project(p) => {
                 let mut old = std::mem::replace(&mut self.project, p);
                 self.hand_over(&mut old);
-                for v in self.synths.iter_mut() {
-                    if !self.project.tracks.iter().any(|t| t.slot == v.track && matches!(t.source, Source::Synth(_))) {
+                for v in self.synths.iter_mut().filter(|v| v.active()) {
+                    let tone = |p: &'_ Compiled| p.tracks.iter().position(|t| t.slot == v.track);
+                    let same = match (tone(&self.project).map(|i| &self.project.tracks[i].source), tone(&old).map(|i| &old.tracks[i].source)) {
+                        (Some(Source::Keys(now)), Some(Source::Keys(before))) => now.carries_on(before),
+                        _ => false,
+                    };
+                    if !same {
                         v.kill();
                     }
                 }
@@ -563,6 +661,10 @@ impl Engine {
                 self.count = COUNT_IN;
                 self.take = Some(take);
                 self.playing = true;
+            }
+            Message::Demo(next) => {
+                let old = std::mem::replace(&mut self.demo, next);
+                back = std::mem::replace(&mut self.leaving, old).map(Returned::Demo);
             }
             Message::Audition(s) => {
                 self.samples.iter_mut().filter(|v| v.sample.is_some() && v.track.is_none()).for_each(|v| v.cut = true);
@@ -710,10 +812,21 @@ impl Engine {
         let Some(t) = self.project.tracks.iter().find(|t| t.slot == slot) else { return };
         self.clock += 1;
         match &t.source {
-            Source::Synth(_) => {
-                // Voix libre, sinon la plus ancienne, en prenant d'abord celles qui s'éteignent.
-                let v = self.synths.iter_mut().min_by_key(|v| (v.active(), !v.releasing(), v.age)).unwrap();
-                v.start(slot, pitch, velocity, wait, hold, self.clock);
+            Source::Keys(tone) => {
+                let mut start = |zone| {
+                    // Voix libre, sinon la plus ancienne, en prenant d'abord celles qui s'éteignent.
+                    let v = self.synths.iter_mut().min_by_key(|v| (v.active(), !v.releasing(), v.age)).unwrap();
+                    v.start(tone, zone, slot, pitch, velocity, wait, hold, self.clock);
+                };
+                let Tone::Sampler(patch, _) = tone else { return start(0) };
+                patch.matching(pitch, velocity).take(16).for_each(&mut start);
+                // Un son d'une classe exclusive coupe les autres : charley fermé et ouvert.
+                for v in self.synths.iter_mut().filter(|v| v.track == slot && v.age != self.clock) {
+                    let class = |i: usize| patch.zones.get(i).map_or(0, |z| z.class);
+                    if v.zone().is_some_and(|z| class(z) != 0 && patch.matching(pitch, velocity).any(|n| class(n) == class(z))) {
+                        v.choke();
+                    }
+                }
             }
             Source::Drums(pads) => {
                 let Some((pad, Some(sample))) = pads.get(pitch as usize).map(|p| (p, p.sample.clone())) else { return };
@@ -851,10 +964,18 @@ impl Engine {
                 self.signals.sort_unstable_by_key(|s| (s.at, s.order));
                 rig.run(&moment, &self.signals, l, r);
             }
-            if let Source::Synth(p) = &t.source {
-                let p = &SynthParams { cutoff: mix.cutoff.unwrap_or(p.cutoff), ..*p };
+            if let Source::Keys(tone) = &mut t.source {
+                let set = match tone {
+                    Tone::Synth(p) => Some(&mut p.cutoff),
+                    Tone::Sampler(_, p) => Some(&mut p.cutoff),
+                    Tone::Fm(_) => None,
+                };
+                // La courbe du filtre le mène ; sans courbe, il reste à son bouton.
+                if let (Some(cutoff), Some(v)) = (set, mix.cutoff) {
+                    *cutoff = v;
+                }
                 for v in self.synths.iter_mut().filter(|v| v.track == t.slot && v.active()) {
-                    v.render(p, self.rate, self.bend, l, r);
+                    v.render(tone, self.rate, self.bend, l, r);
                 }
             }
             for v in self.samples.iter_mut().filter(|v| v.track == Some(t.slot)) {
@@ -884,6 +1005,7 @@ impl Engine {
             if let Some(amp) = &t.amp {
                 strip.amp.run(amp, self.rate, l, r);
             }
+            self.choruses[t.slot].run(t.chorus, self.rate, l, r);
             for rig in &t.effects {
                 rig.run(&moment, &[], l, r);
             }
@@ -976,6 +1098,12 @@ impl Engine {
         for v in self.samples.iter_mut().filter(|v| v.track.is_none()) {
             v.render(self.rate, out_l, out_r);
         }
+        if let Some(d) = &mut self.demo {
+            d.add(false, out_l, out_r);
+        }
+        if let Some(d) = &mut self.leaving {
+            d.add(true, out_l, out_r);
+        }
         let delay = (0.75 / per_frame) as usize;
         let mut peak = (0.0f32, 0.0f32);
         for k in 0..n {
@@ -1007,7 +1135,10 @@ impl Engine {
             let first = glides.partition_point(|g| g.beat < from - 1e-9);
             for g in glides[first..].iter().take_while(|g| g.beat < to - 1e-9) {
                 // La touche tenue à la main n'est jamais tirée : seulement la note du morceau, la plus récente.
-                if let Some(v) = self.synths.iter_mut().filter(|v| v.track == slot && v.pitch == g.key && v.hold.is_some()).max_by_key(|v| v.age) {
+                let held = |v: &SynthVoice| v.active() && v.track == slot && v.pitch == g.key && v.hold.is_some();
+                let Some(age) = self.synths.iter().filter(|v| held(v)).map(|v| v.age).max() else { continue };
+                // Une note d'échantillonneur peut tenir en plusieurs voix : elles glissent ensemble.
+                for v in self.synths.iter_mut().filter(|v| held(v) && v.age == age) {
                     v.glide(g.to as f32, at + ((g.beat - from).max(0.0) / per_frame) as usize, (g.length / per_frame) as u32);
                 }
             }
@@ -1121,19 +1252,7 @@ impl Bounce {
         engine.handle(Message::Project(Box::new(compiled)));
         engine.handle(Message::Seek(from));
         engine.handle(Message::Play);
-        // Les gains partent de zéro : on les laisse se poser avant la première image.
-        for i in 0..engine.project.tracks.len() {
-            let t = &engine.project.tracks[i];
-            let mix = t.mix(from);
-            let strip = &mut engine.strips[t.slot];
-            (strip.gain, strip.sends) = (mix.sides(), (mix.reverb, mix.delay));
-            (strip.direct, strip.buses) = (if t.output.is_some() { 0.0 } else { 1.0 }, t.sends);
-        }
-        for b in &engine.project.buses {
-            let mix = b.mix(from);
-            let strip = &mut engine.buses[b.slot];
-            (strip.gain, strip.sends, strip.feel) = (mix.sides(), (mix.reverb, mix.delay), (mix.drive, mix.squeeze));
-        }
+        engine.settle(from);
         let total = (seconds * rate as f64) as usize;
         Self { engine, skip, total, out: Vec::with_capacity(total) }
     }
@@ -1165,7 +1284,7 @@ impl Bounce {
 mod tests {
     use super::*;
     use crate::{
-        model::{Bus, Clip, Pad, Point, Track, Wave},
+        model::{Bus, Clip, Pad, Point, SynthParams, Track, Wave},
         sounds,
     };
 
@@ -1179,7 +1298,7 @@ mod tests {
         Project { bpm: 120.0, looping: false, loop_start: 0.0, loop_end: 0.0, metronome: false, master: 1.0, tracks, buses: vec![] }
     }
     fn track(id: usize, instrument: Instrument, clips: Vec<Clip>) -> Track {
-        Track { id, instrument, volume: 0.8, pan: 0.0, mute: false, solo: false, eq_low: 0.0, eq_mid: 0.0, eq_high: 0.0, reverb: 0.0, delay: 0.0, amp: None, input: None, automation: vec![], output: None, sends: vec![], effects: vec![], clips }
+        Track { id, instrument, volume: 0.8, pan: 0.0, mute: false, solo: false, eq_low: 0.0, eq_mid: 0.0, eq_high: 0.0, reverb: 0.0, delay: 0.0, chorus: 0.0, amp: None, input: None, automation: vec![], output: None, sends: vec![], effects: vec![], clips }
     }
     fn clip(start: f64, length: f64, notes: &[(f64, f64, u8, f32)]) -> Clip {
         let notes = notes.iter().map(|&(start, length, pitch, velocity)| Note { start, length, pitch, velocity, slide: false }).collect();
@@ -1189,7 +1308,7 @@ mod tests {
         Instrument::Drums { pads: ["kick-dry", "hat-open", "hat-closed"].map(|s| Pad { sound: s.into(), gain: 1.0, tune: 0.0 }).into() }
     }
     fn synth() -> Instrument {
-        Instrument::Synth { params: SynthParams { wave_a: Wave::Saw, wave_b: Wave::Square, mix: 0.4, detune: 8.0, octave: 0.0, cutoff: 4_000.0, resonance: 0.3, env_amount: 1.0, attack: 0.002, decay: 0.2, sustain: 0.7, release: 0.05 } }
+        Instrument::Synth { params: SynthParams { wave_a: Wave::Saw, wave_b: Wave::Square, mix: 0.4, detune: 8.0, octave: 0.0, cutoff: 4_000.0, resonance: 0.3, env_amount: 1.0, attack: 0.002, decay: 0.2, sustain: 0.7, release: 0.05, ..SynthParams::default() } }
     }
     fn run(p: &Project, frames: usize) -> Vec<f32> {
         let mut e = Engine::new(RATE as f32, Arc::new(Status::new()));

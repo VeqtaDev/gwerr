@@ -212,6 +212,7 @@ export function addTrack(make: (slot: number) => Track, clip?: Clip) {
   set({ track: slot, clips: clip ? [clip.id] : [], open: clip?.id ?? null })
   return true
 }
+/** Les sons du projet qui ne sont pas là. Les soundfonts se comptent à part (voir fonts.ts). */
 export const missingSounds = (p: Project, sounds: Record<string, Sound>) =>
   [...new Set(p.tracks.flatMap((t) => [...t.clips.map((c) => c.sample), ...(t.instrument.kind === 'drums' ? t.instrument.pads.map((x) => x.sound) : [])]).filter((x): x is string => x !== undefined && !sounds[x]))]
 export const addPreset = (preset: Preset) => addTrack((slot) => trackFrom(preset, slot))

@@ -20,6 +20,15 @@ self.onmessage = async ({ data: [id, kind, ...a] }) => {
       to.set(right, left.length)
       x.add_sound(number, rate)
       answer(id, null)
+    } else if (kind === 'font') {
+      const at = x.file(a[1].length)
+      new Uint8Array(x.memory.buffer, at, a[1].length).set(a[1])
+      answer(id, new TextDecoder().decode(bytes(x.add_font(a[0]))))
+    } else if (kind === 'drop_font') answer(id, x.drop_font(a[0]) ?? null)
+    else if (kind === 'font_part') {
+      project(new Float64Array(a[1].flat()))
+      const part = bytes(x.font_part(a[0]))
+      answer(id, part, [part])
     } else if (kind === 'library') answer(id, new TextDecoder().decode(bytes(x.library())))
     else if (kind === 'excerpt') {
       project(a[0])

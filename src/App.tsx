@@ -9,6 +9,7 @@ import { exportQuietly, loadSounds, openProject, panic, togglePlay, toStart } fr
 import * as ed from '@/project/editing'
 import { arpeggiate, chop, glue, humanize, legato, quantize, rotate, strum, transpose } from '@/project/notes'
 import { startPlugins } from '@/project/plugins'
+import { listFonts } from '@/project/fonts'
 import { connect, get, redo, resend, set, undo, useStore } from '@/project/store'
 import { useTask } from '@/project/tasks'
 import { Arrangement, TOOLBAR } from '@/views/Arrangement'
@@ -86,6 +87,7 @@ export function App() {
         const sounds = await engine.library()
         set((s) => ({ sounds: { ...s.sounds, ...Object.fromEntries(sounds.map((x) => [x.id, x])) } }))
         await engine.watch()
+        await listFonts()
         connect()
         resend()
         startPlugins()

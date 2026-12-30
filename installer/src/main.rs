@@ -4,14 +4,15 @@
 
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
-use std::os::windows::process::CommandExt;
+use std::os::windows::{io::AsRawHandle, process::CommandExt};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
+use windows_sys::Win32::System::Threading::{GetProcessIoCounters, IO_COUNTERS};
 use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE};
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
@@ -19,6 +20,8 @@ const NSIS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/nsis.exe"));
 const PRODUCT: &str = env!("GWERR_PRODUCT");
 const VERSION: &str = env!("GWERR_VERSION");
 const PROGRAM: &str = "gwerr.exe";
+/// Ce que NSIS pose de lourd, et sa taille : de quoi suivre la copie et vérifier qu'elle est entière.
+const FILES: &[(&str, u64)] = include!(concat!(env!("OUT_DIR"), "/files.rs"));
 const CLASS: &str = "GwerrInstaller";
 
 struct Work {
@@ -64,7 +67,7 @@ fn setup(app: AppHandle) -> Result<Setup, String> {
         Some(folder) => folder,
         None => app.path().local_data_dir().map_err(|_| "Windows ne dit pas où ranger les applications. Choisis un dossier.")?.join(PRODUCT),
     };
-    Ok(Setup { version: VERSION, size: env!("GWERR_SIZE").parse().unwrap_or(0), folder, installed, compare, shortcut })
+    Ok(Setup { version: VERSION, size: FILES.iter().map(|f| f.1).sum(), folder, installed, compare, shortcut })
 }
 
 /// Le dossier choisi, avec « Gwerr » au bout : le programme ne se mélange pas à d'autres fichiers.
@@ -105,13 +108,21 @@ async fn install(app: AppHandle, work: State<'_, Work>, folder: PathBuf, shortcu
     tauri::async_runtime::spawn_blocking(move || copy(&app, &nsis, &folder, shortcut, &progress)).await.map_err(|e| e.to_string())?
 }
 
+/// Les octets que ce programme a écrits depuis son départ.
+fn written(child: &Child) -> u64 {
+    let mut io = IO_COUNTERS::default();
+    // SAFETY: `child` garde sa poignée ouverte et `io` vit pendant l'appel.
+    unsafe { GetProcessIoCounters(child.as_raw_handle(), &mut io) };
+    io.WriteTransferCount
+}
+
 fn copy(app: &AppHandle, nsis: &Path, folder: &Path, shortcut: bool, progress: &Channel<f64>) -> Result<(), String> {
     if !folder.is_absolute() {
         return Err("Ce dossier ne convient pas. Choisis-en un sur ton PC.".into());
     }
-    let program = folder.join(PROGRAM);
     let link = desktop_link(app);
-    let expected: u64 = env!("GWERR_SIZE").parse().unwrap_or(0);
+    let total: u64 = FILES.iter().map(|f| f.1).sum();
+    let look = || FILES.iter().map(|(name, _)| fs::metadata(folder.join(name)).ok().map(|m| m.len())).collect::<Vec<_>>();
 
     // Un dossier interdit se découvre ici, avec une phrase claire, plutôt que dans l'installateur.
     let made = !folder.exists();
@@ -131,19 +142,15 @@ fn copy(app: &AppHandle, nsis: &Path, folder: &Path, shortcut: bool, progress: &
     let mut child = Command::new(nsis).arg("/S").raw_arg(format!("/D={}", folder.display())).spawn().map_err(|e| {
         format!("Windows a bloqué l’installation. Regarde si ton antivirus ou Smart App Control a affiché un message. ({e})")
     })?;
-    let before = fs::metadata(&program).and_then(|m| m.modified()).ok();
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
             break status;
         }
-        if let Ok(now) = fs::metadata(&program) {
-            if expected > 0 && (now.modified().ok() != before || now.len() != expected) {
-                let _ = progress.send((now.len() as f64 / expected as f64).min(1.0));
-            }
-        }
+        // Windows ne donne pas la taille d'un fichier en cours d'écriture : on compte ce que l'installateur écrit.
+        let _ = progress.send((written(&child) as f64 / total as f64).min(0.99));
         std::thread::sleep(Duration::from_millis(30));
     };
-    let complete = fs::metadata(&program).is_ok_and(|m| expected == 0 || m.len() == expected);
+    let complete = look().iter().zip(FILES).all(|(now, (_, size))| *now == Some(*size));
     if !status.success() || !complete {
         return Err(format!("L’installation s’est arrêtée avant la fin. Vérifie qu’il reste de la place et que ton antivirus ne bloque pas Gwerr. (code {})", status.code().unwrap_or(-1)));
     }

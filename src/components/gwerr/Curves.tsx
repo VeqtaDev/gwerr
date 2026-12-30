@@ -84,10 +84,11 @@ const paintAdsr: ThumbSpec['painter'] = (ctx, v) => {
   }, ink, p, rest)
 }
 
+type Shape = Pick<SynthParams, 'attack' | 'decay' | 'sustain' | 'release'>
 type Edit = (patch: Partial<SynthParams>, key: string) => void
 
 /** L'enveloppe : trois poignées sur la courbe, quatre valeurs dessous. */
-export function EnvelopeEditor({ params: p, onChange }: { params: SynthParams; onChange: Edit }) {
+export function EnvelopeEditor({ params: p, onChange }: { params: Shape; onChange: (patch: Partial<Shape>, key: string) => void }) {
   const [active, setActive] = useState(1)
   const grab = useRef(1)
   const offset = useRef([0, 0])

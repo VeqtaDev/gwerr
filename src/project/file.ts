@@ -1,7 +1,8 @@
 /** Le contenu d'un `.gwerr` (voir engine/src/package.rs) : le projet, où chaque son est désigné par son nom dans l'archive. */
 import { PARAMS } from './automation'
 import { withStates } from './plugs'
-import { COLORS, MAX_BUSES, MAX_TRACKS, clamp, uid, type Amp, type Bus, type Clip, type Instrument, type Note, type Plug, type Project, type Sound, type SynthParams, type Track, type Wave } from './types'
+import { OPEN } from './presets'
+import { COLORS, HOUSE, MAX_BUSES, MAX_TRACKS, clamp, uid, type Amp, type Bus, type Clip, type FmOp, type FmParams, type Instrument, type Note, type Plug, type Project, type Sound, type SynthParams, type Track, type Wave } from './types'
 
 export type Packed = { content: string; sounds: [entry: string, file: string][] }
 
@@ -9,11 +10,11 @@ const FACTORY = /^[a-z-]+$/
 const absent = (id: string) => `absent:/${id.split(/[\\/]/).at(-1)!.slice(0, 200)}`
 
 /** Les sons d'usine gardent leur identifiant : ils sont dans l'application. */
-export function pack(project: Project, sounds: Record<string, Sound>): Packed {
+export function pack(project: Project, sounds: Record<string, Sound>, fonts: Record<string, { name: string }> = {}): Packed {
   const entries = new Map<string, string>()
   const place = (id: string) => {
-    const sound = sounds[id]
-    if (sound?.factory || (!sound && FACTORY.test(id))) return id
+    const sound = sounds[id] ?? fonts[id]
+    if (sounds[id]?.factory || (!sound && FACTORY.test(id))) return id
     // Un son perdu ne laisse que son nom : le dossier de l'auteur ne part pas avec le projet.
     if (!sound) return absent(id)
     if (!entries.has(id)) {
@@ -22,7 +23,7 @@ export function pack(project: Project, sounds: Record<string, Sound>): Packed {
     }
     return entries.get(id)!
   }
-  const tracks = project.tracks.map((t) => ({ ...t, instrument: t.instrument.kind === 'drums' ? { ...t.instrument, pads: t.instrument.pads.map((p) => ({ ...p, sound: place(p.sound) })) } : t.instrument, clips: t.clips.map((c) => (c.sample ? { ...c, sample: place(c.sample) } : c)) }))
+  const tracks = project.tracks.map((t) => ({ ...t, instrument: t.instrument.kind === 'drums' ? { ...t.instrument, pads: t.instrument.pads.map((p) => ({ ...p, sound: place(p.sound) })) } : t.instrument.kind === 'sampler' ? { ...t.instrument, font: place(t.instrument.font) } : t.instrument, clips: t.clips.map((c) => (c.sample ? { ...c, sample: place(c.sample) } : c)) }))
   const content = JSON.stringify({ format: 'gwerr', ...withStates({ ...project, tracks }) })
   return { content, sounds: [...entries].map(([file, entry]) => [entry, file]) }
 }
@@ -36,22 +37,43 @@ const wave = (x: unknown): Wave => (WAVES.includes(x as Wave) ? (x as Wave) : 's
 /** Plus de dix heures à 120 : au-delà, un fichier cherche à bloquer l'application. */
 const LAST = 100_000
 
+const EXTRA = { voices: 7, spread: 100, width: 1, sub: 1, noise: 1, filterDecay: 20, pwm: 1, vibrato: 12, drive: 1 }
+const FACTORY_PRESET = /^[a-z0-9-]{1,40}$/
+
 function instrument(x: unknown, place: (id: string) => string): Instrument {
   const i = record(x)
+  const preset = typeof i.preset === 'string' && FACTORY_PRESET.test(i.preset) ? { preset: i.preset } : {}
   if (i.kind === 'drums')
-    return { kind: 'drums', pads: list(i.pads, 32).map(record).map((p) => ({ sound: place(str(p.sound, 'kick', 1_000)), gain: num(p.gain, 0, 2, 1), tune: num(p.tune, -24, 24, 0) })) }
+    return { kind: 'drums', ...preset, pads: list(i.pads, 32).map(record).map((p) => ({ sound: place(str(p.sound, 'kick', 1_000)), gain: num(p.gain, 0, 2, 1), tune: num(p.tune, -24, 24, 0) })) }
   if (i.kind === 'plugin') {
     const p = plug(i.plugin)
     return p ? { kind: 'plugin', plugin: p } : { kind: 'audio' }
   }
-  if (i.kind !== 'synth') return { kind: 'audio' }
   const p = record(i.params)
+  if (i.kind === 'fm') {
+    const ops = list(p.ops, 4).map(record)
+    const op = (o: Record<string, unknown> = {}): FmOp => ({
+      ratio: num(o.ratio, 0, 32, 1), detune: num(o.detune, -1_200, 1_200, 0), level: num(o.level, 0, 1, 0), touch: num(o.touch, 0, 1, 0.4),
+      attack: num(o.attack, 0, 20, 0.005), decay: num(o.decay, 0, 20, 0.5), sustain: num(o.sustain, 0, 1, 0.7), release: num(o.release, 0, 20, 0.2),
+    })
+    const params: FmParams = { algorithm: Math.round(num(p.algorithm, 0, 7, 0)), feedback: num(p.feedback, 0, 1, 0), vibrato: num(p.vibrato, 0, 12, 0), ops: [op(ops[0]), op(ops[1]), op(ops[2]), op(ops[3])] }
+    return { kind: 'fm', ...preset, params }
+  }
+  if (i.kind === 'sampler')
+    return {
+      kind: 'sampler', ...preset, font: place(str(i.font, HOUSE, 1_000)), bank: Math.round(num(i.bank, 0, 16_383, 0)), program: Math.round(num(i.program, 0, 127, 0)),
+      params: { attack: num(p.attack, 0, 20, OPEN.attack), release: num(p.release, 0, 20, OPEN.release), cutoff: num(p.cutoff, 20, 20_000, OPEN.cutoff), tune: num(p.tune, -48, 48, OPEN.tune) },
+    }
+  if (i.kind !== 'synth') return { kind: 'audio' }
+  // Seulement s'ils y sont : un ancien projet relu puis réécrit reste le même.
+  const extra = Object.fromEntries((Object.entries(EXTRA) as [keyof typeof EXTRA, number][]).flatMap(([k, hi]) => (typeof p[k] === 'number' ? [[k, num(p[k], 0, hi, 0)]] : [])))
   const params: SynthParams = {
     waveA: wave(p.waveA), waveB: wave(p.waveB), mix: num(p.mix, 0, 1, 0.5), detune: num(p.detune, 0, 100, 0), octave: num(p.octave, -4, 4, 0),
     cutoff: num(p.cutoff, 20, 20_000, 2_000), resonance: num(p.resonance, 0, 1, 0), envAmount: num(p.envAmount, -8, 8, 0),
     attack: num(p.attack, 0, 20, 0.005), decay: num(p.decay, 0, 20, 0.2), sustain: num(p.sustain, 0, 1, 0.7), release: num(p.release, 0, 20, 0.2),
+    ...extra, ...(p.steep === true ? { steep: true } : {}),
   }
-  return { kind: 'synth', params }
+  return { kind: 'synth', ...preset, params }
 }
 
 /** Seul l'identifiant désigne le plugin : jamais un fichier. Le numéro d'emplacement est neuf à chaque ouverture. */
@@ -116,7 +138,7 @@ export function unpack(content: string, files?: [entry: string, file: string][])
     id: slot,
     name: str(t.name, 'Piste', 40), color: COLORS.find((c) => c === t.color) ?? 'blue', instrument: instrument(t.instrument, sound),
     volume: num(t.volume, 0, 2, 0.8), pan: num(t.pan, -1, 1, 0), mute: t.mute === true, solo: t.solo === true,
-    eqLow: num(t.eqLow, -24, 24, 0), eqMid: num(t.eqMid, -24, 24, 0), eqHigh: num(t.eqHigh, -24, 24, 0), reverb: num(t.reverb, 0, 1, 0), delay: num(t.delay, 0, 1, 0),
+    eqLow: num(t.eqLow, -24, 24, 0), eqMid: num(t.eqMid, -24, 24, 0), eqHigh: num(t.eqHigh, -24, 24, 0), reverb: num(t.reverb, 0, 1, 0), delay: num(t.delay, 0, 1, 0), ...(typeof t.chorus === 'number' && t.chorus ? { chorus: num(t.chorus, 0, 1, 0) } : {}),
     amp: amp(t.amp),
     // Ouvrir un projet n'ouvre jamais le micro.
     input: t.input ? { channel: Math.round(num(record(t.input).channel, 0, 2, 0)) as 0 | 1 | 2, monitor: false } : undefined,

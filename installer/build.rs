@@ -23,9 +23,11 @@ fn main() {
         fs::write(&inside, []).unwrap();
     }
     let size = fs::metadata(root.join("gwerr.exe")).map_or(0, |m| m.len());
+    println!("cargo:rerun-if-changed=../src-tauri/soundfonts");
+    let fonts: Vec<(String, u64)> = fs::read_dir("../src-tauri/soundfonts").unwrap().flatten().filter(|f| f.path().extension().is_some_and(|e| e == "sf2")).map(|f| (format!("soundfonts/{}", f.file_name().to_string_lossy()), f.metadata().unwrap().len())).collect();
+    fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("files.rs"), format!("&{:?}", [vec![("gwerr.exe".to_string(), size)], fonts].concat())).unwrap();
     println!("cargo:rustc-env=GWERR_VERSION={version}");
     println!("cargo:rustc-env=GWERR_PRODUCT={product}");
-    println!("cargo:rustc-env=GWERR_SIZE={size}");
 
     let windows = tauri_build::WindowsAttributes::new().app_manifest(include_str!("app.manifest"));
     tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows)).unwrap();
