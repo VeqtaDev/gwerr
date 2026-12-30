@@ -128,15 +128,15 @@ export async function tidyShelf(used: Set<string>) {
 
 type Stock = { number: number; rate: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; sound: Sound }
 
-/** Celle que Gwerr apporte. Le serveur de développement la donne ; une page mise en ligne s'en passe. */
-const SHIPPED = '/src-tauri/soundfonts/STH.sf2'
-async function shippedFont() {
+/** Celles que Gwerr apporte. Le serveur de développement les donne ; une page mise en ligne s'en passe. */
+const SHIPPED = ['GeneralUser GS', 'STH', 'YDP Grand Piano'].map((n) => `/src-tauri/soundfonts/${n}.sf2`)
+async function shippedFont(id: string) {
   if (!import.meta.env.DEV) return
   // Gardée par le navigateur : la relire du serveur retarderait chaque ouverture de plusieurs secondes.
-  const kept = await shelf.get<File>(`livrée:${SHIPPED}`).catch(() => undefined)
+  const kept = await shelf.get<File>(`livrée:${id}`).catch(() => undefined)
   if (kept) return kept
-  const file = new File([await (await fetch(SHIPPED)).blob()], 'STH.sf2')
-  void shelf.put(`livrée:${SHIPPED}`, file).catch(() => {})
+  const file = new File([await (await fetch(id)).blob()], id.split('/').at(-1)!)
+  void shelf.put(`livrée:${id}`, file).catch(() => {})
   return file
 }
 
@@ -264,7 +264,7 @@ export function previewEngine(send: (t: Tick) => void) {
   }
 
   /* Les soundfonts : entières dans la copie du moteur, par morceaux dans celui qui joue. */
-  const fontFile = async (id: string) => files.get(id) ?? (id === SHIPPED ? await shippedFont() : undefined) ?? (await shelf.get<File>(`fonte:${id}`).catch(() => undefined)) ?? (await shelf.get<File>(`son:${id}`).catch(() => undefined))
+  const fontFile = async (id: string) => files.get(id) ?? (SHIPPED.includes(id) ? await shippedFont(id) : undefined) ?? (await shelf.get<File>(`fonte:${id}`).catch(() => undefined)) ?? (await shelf.get<File>(`son:${id}`).catch(() => undefined))
   async function font(id: string): Promise<Font> {
     const file = await fontFile(id)
     if (!file) throw new Error('Cette soundfont n’est plus à la portée de la page : importe-la à nouveau.')
@@ -275,7 +275,7 @@ export function previewEngine(send: (t: Tick) => void) {
     if (!told) throw new Error(`« ${file.name} » n’est pas une soundfont que Gwerr sait lire (.sf2).`)
     handed.add(`fonte:${id}`)
     const [name, ...rows] = told.split('\n')
-    return { id, shipped: id === SHIPPED, name: name || file.name.replace(/\.\w+$/, ''), presets: rows.filter(Boolean).map((r) => { const [bank, program, ...n] = r.split('\t'); return { bank: Number(bank), program: Number(program), name: n.join(' ') } }) }
+    return { id, shipped: SHIPPED.includes(id), name: name || file.name.replace(/\.\w+$/, ''), presets: rows.filter(Boolean).map((r) => { const [bank, program, ...n] = r.split('\t'); return { bank: Number(bank), program: Number(program), name: n.join(' ') } }) }
   }
   async function extract(id: string, wanted: [number, number][]) {
     const d = await studio()
@@ -400,7 +400,7 @@ export function previewEngine(send: (t: Tick) => void) {
       case 'set_project': return (last.project = args.project as Project), supply(last.project).then(() => post('project', encode(args.project as Project, numbers)))
       case 'demo': return demo(args.project as Project)
       case 'demo_stop': return (asked = null), post('demo_stop')
-      case 'list_fonts': return shelf.keys('fonte:').catch(() => [] as string[]).then((keys) => Promise.all([SHIPPED, ...keys.map((k) => k.slice(6))].map((id) => font(id).catch(() => null)))).then((l) => l.filter((f) => f !== null))
+      case 'list_fonts': return shelf.keys('fonte:').catch(() => [] as string[]).then((keys) => Promise.all([...SHIPPED, ...keys.map((k) => k.slice(6))].map((id) => font(id).catch(() => null)))).then((l) => l.filter((f) => f !== null))
       case 'load_font': return font(args.path as string)
       case 'import_font': return keepFont(args.path as string)
       case 'drop_font': return shelf.drop(`fonte:${args.id}`).catch(() => {}).then(() => { files.delete(args.id as string); handed.delete(`fonte:${args.id}`); if (desk) void desk.ask('drop_font', [fontNumbers.get(args.id as string)]) })

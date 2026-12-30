@@ -5,7 +5,7 @@ on:
   push:
     paths: ['.github/workflows/mac.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: mac-${{ github.ref }}
   cancel-in-progress: true
@@ -15,7 +15,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with: { lfs: true }
+      # Les soundfonts pèsent lourd : on ne les reprend à Git LFS que si elles ont changé.
+      - run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs
+      - uses: actions/cache@v4
+        with: { path: .git/lfs, key: "lfs-${{ hashFiles('.lfs') }}" }
+      - run: git lfs pull && rm .lfs
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - uses: Swatinem/rust-cache@v2
@@ -27,11 +31,10 @@ jobs:
           sleep 15
           screencapture -x ecran.png || true
           pgrep -x gwerr
-      - uses: actions/upload-artifact@v4
+      - name: Déposer dans un brouillon de release
         if: always()
-        with:
-          name: Gwerr-mac
-          path: |
-            target/release/bundle/dmg/*.dmg
-            ecran.png
-          retention-days: 14
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v="mac-$(node -p "require('./package.json').version")"
+          gh release view "$v" >/dev/null 2>&1 || gh release create "$v" --draft --title "Gwerr pour Mac ${v#mac-}" --notes "Mac à puce Apple, macOS 13 ou plus."
+          for f in target/release/bundle/dmg/*.dmg ecran.png; do [ -f "$f" ] && gh release upload "$v" "$f" --clobber; done

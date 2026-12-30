@@ -1,0 +1,14 @@
+Les soundfonts livrées avec Gwerr
+
+GeneralUser GS 2.0.3
+  S. Christian Collins, https://www.schristiancollins.com
+  Libre pour faire de la musique, y compris commerciale, et pour être livrée avec un logiciel (GeneralUser GS License v2.0).
+
+YDP Grand Piano (2016-08-04)
+  roberto@zenvoid.org pour FreePats, https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
+  Fabriquée avec les « Yamaha Disklavier Pro Piano Multisamples for OLPC » de Zenph Studios (Dr. Mikhail Krishtal).
+  Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/ ; fichier non modifié.
+
+STH, « Sonic 1/2/3/K Instruments »
+  Assemblée par William Borges dos Santos, https://musical-artifacts.com/artifacts/6271
+  Les sons viennent des jeux Sonic, dont les droits sont à Sega.

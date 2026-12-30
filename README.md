@@ -53,7 +53,7 @@ Les instruments de Gwerr sont calculés par le moteur, sans aucun enregistrement
 
 Un `.sf2` ajouté est copié dans le dossier de Gwerr (dans la version navigateur, gardé par le navigateur). Un projet enregistré n'emporte que les instruments qu'il joue : `Font::part`, `engine/src/sf2.rs`. Beaucoup reprennent des sons de jeux, et c'est à chacun d'en vérifier les droits avant de publier ou de vendre.
 
-`src-tauri/soundfonts/` est livré avec Gwerr, à côté du programme. Il contient `STH.sf2` (« Sonic 1/2/3/K Instruments », 293 instruments, assemblée par William Borges dos Santos, [musical-artifacts.com/artifacts/6271](https://musical-artifacts.com/artifacts/6271)), gardé par Git LFS : `git lfs pull` après un clone. **Ses sons viennent des jeux Sonic de Sega : à vérifier, ou à retirer de ce dossier, avant de distribuer Gwerr.** Le dossier vidé, il faut aussi ôter `resources` de `tauri.conf.json`.
+`src-tauri/soundfonts/` est livré avec Gwerr, à côté du programme, et gardé par Git LFS : `git lfs pull` après un clone. Auteurs et licences sont dans `credits.txt`, livré aussi. Une soundfont ajoutée là s'écrit également dans `SHIPPED` (`src/lib/preview.ts`), pour la version navigateur. **Les sons de `STH.sf2` viennent des jeux Sonic de Sega : à vérifier, ou à retirer de ce dossier, avant de distribuer Gwerr.**
 
 ## Courbes
 
@@ -81,7 +81,7 @@ Les formats `.flp` et `.als` ne sont pas documentés. Les tests fabriquent leurs
 
 ## Version Mac
 
-`.github/workflows/mac.yml` la fabrique sur un Mac de GitHub (puces Apple, macOS 13 ou plus) et dépose le `.dmg` dans les artefacts du lancement. Il part à la main ou quand ce fichier change : une minute de Mac en coûte dix.
+`.github/workflows/mac.yml` la fabrique sur un Mac de GitHub (puces Apple, macOS 13 ou plus) et dépose le `.dmg` dans un brouillon de release du repo, visible de ses seuls membres. Il part à la main ou quand ce fichier change : une minute de Mac en coûte dix.
 
 - Ce qui diffère : `src-tauri/tauri.macos.conf.json`, `src-tauri/src/mac.rs` (menus, fichiers ouverts depuis le Finder), `src/lib/mac.ts` (Commande, Option, noms des touches).
 - Pas encore de plugins VST : l'hôte ne connaît que Windows (`plugins/src/elsewhere.rs`).
