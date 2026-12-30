@@ -13,6 +13,7 @@ import type { Sound } from '@/project/types'
 import { whisper } from '@/lib/say'
 import { fontMenu, presetMenu, SOUND_GROUPS, soundMenu } from './menus'
 import { matches, pluginMenu, placePlugin } from './Plugins'
+import { ctrl, mac } from '@/lib/mac'
 
 const ICONS: Record<string, IconSvgElement> = { guitar: GuitarIcon, voice: Mic01Icon }
 const iconOf = (p: Preset) => ICONS[p.id] ?? (p.group === 'drums' || p.color === 'orange' ? DrumIcon : p.id.startsWith('guitar') ? GuitarIcon : MusicNote03Icon)
@@ -28,7 +29,7 @@ function Row({ id, icon, name, color, onPlay, onAdd, onMenu, drag, first }: { id
   const playing = useListen((s) => s.playing && s.tried?.key === id)
   const none = useListen((s) => !s.tried)
   const keys = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) onAdd() }
+    if (e.key === 'Enter' && !ctrl(e)) { e.preventDefault(); if (!e.repeat) onAdd() }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
     e.stopPropagation()
@@ -156,7 +157,7 @@ export function Library() {
         {families.map((g) => <Group key={g.id} {...group(g.id, g.id === 'keys')} title={g.name} count={g.list.length}>{g.list.map(preset)}</Group>)}
         {banks.map(({ font, list }) => <Group key={font.id} {...group(`font:${font.id}`)} title={font.name} count={list.length} onMenu={(e) => fontMenu(e, font)}>{list.map(preset)}</Group>)}
         {!find && <button type="button" disabled={busy} onClick={() => void importFont()} title="Des centaines d’instruments dans un seul fichier .sf2" className="flex h-8 shrink-0 items-center gap-2.5 rounded-lg px-2 text-left font-medium text-accent hover:bg-fill disabled:opacity-50"><HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={2.2} />Ajouter une soundfont…</button>}
-        {native && (plugins.length > 0 || !find) && (
+        {native && !mac && (plugins.length > 0 || !find) && (
           <Group {...group('vst', true)} title="Plugins VST" count={plugins.length} action={<button type="button" disabled={busy} onClick={() => void scan()} className={LINK}>Chercher</button>}>
             {plugins.map((p) => <Row key={p.class} id={p.class} icon={p.blocked ? AlertCircleIcon : p.instrument ? MusicNote03Icon : PuzzleIcon} color={p.blocked ? 'var(--orange)' : undefined} name={p.name} drag={[DRAG.plugin, p.class]} onMenu={(e) => pluginMenu(e, p)} onAdd={() => placePlugin(p)} />)}
             {plugins.length === 0 && <li className="px-2 py-1.5 text-sub text-label-2">{shelf?.scanned ? 'Aucun VST3 trouvé sur ce PC.' : 'Instruments et effets VST3 de ce PC.'}</li>}

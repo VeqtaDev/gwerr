@@ -79,6 +79,14 @@ Les formats `.flp` et `.als` ne sont pas documentés. Les tests fabriquent leurs
 - « Désinstaller » dans Windows lance `gwerr.exe --uninstall` (`src-tauri/hooks.nsh`), qui montre la même fenêtre (`src-tauri/src/uninstall.rs`, `uninstall.html`) et fait travailler `uninstall.exe` en silence.
 - `GWERR_PRODUCT="Gwerr Essai"` fabrique une installation à part, pour essayer sans toucher la vraie (l'installateur NSIS doit porter le même nom : `tauri build --config`).
 
+## Version Mac
+
+`.github/workflows/mac.yml` la fabrique sur un Mac de GitHub (puces Apple, macOS 13 ou plus) et dépose le `.dmg` dans les artefacts du lancement. Il part à la main ou quand ce fichier change : une minute de Mac en coûte dix.
+
+- Ce qui diffère : `src-tauri/tauri.macos.conf.json`, `src-tauri/src/mac.rs` (menus, fichiers ouverts depuis le Finder), `src/lib/mac.ts` (Commande, Option, noms des touches).
+- Pas encore de plugins VST : l'hôte ne connaît que Windows (`plugins/src/elsewhere.rs`).
+- L'app n'est pas signée par un compte Apple. Au premier lancement, macOS la bloque : Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ».
+
 ## Plugins VST3
 
 Un plugin se pose comme instrument d'une piste, ou comme effet d'une piste ou d'un bus. Gwerr cherche dans les dossiers VST3 de Windows et dans ceux qu'on lui montre ; les plugins 32 bits et VST2 ne sont pas lus.

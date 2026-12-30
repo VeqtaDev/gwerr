@@ -1,5 +1,5 @@
 //! La fenêtre où un plugin dessine son interface : une vraie fenêtre Windows, posée devant celle de Gwerr.
-use crate::{com::Frame, host::Happening};
+use crate::{com::Frame, kinds::Happening};
 use std::{cell::Cell, ffi::c_void};
 use vst3::{
     ComPtr, ComWrapper,

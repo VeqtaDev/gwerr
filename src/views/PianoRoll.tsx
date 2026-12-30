@@ -5,6 +5,7 @@ import { CHORDS, pulls, SCALES } from '@/project/notes'
 import { editClip, set, useStore } from '@/project/store'
 import { clamp, isBlack, noteName, uid, playedAs, type Clip, type Note, type Track } from '@/project/types'
 import { rollMenu } from './menus'
+import { ctrl } from '@/lib/mac'
 
 const ROW = 15
 const KEYS = 64
@@ -98,7 +99,7 @@ export function PianoRoll({ track, clip }: { track: Track; clip: Clip }) {
   useEffect(() => {
     const s = scroller.current!
     const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return
+      if (!ctrl(e)) return
       e.preventDefault()
       const at = e.clientX - s.getBoundingClientRect().left - KEYS
       const beat = (s.scrollLeft + at) / scaleOf.current
@@ -155,7 +156,7 @@ export function PianoRoll({ track, clip }: { track: Track; clip: Clip }) {
     const { beat, pitch } = spot(e)
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]')
     const key = `notes${++gestures}`
-    if (!el && e.ctrlKey) {
+    if (!el && ctrl(e)) {
       const { x, y } = local(e)
       return setBox({ x, y, x2: x, y2: y })
     }
@@ -241,7 +242,7 @@ export function PianoRoll({ track, clip }: { track: Track; clip: Clip }) {
     const nudge = (beats: number, semis: number) => editClip(clip.id, (c) => c.notes.forEach((n) => { if (chosen.includes(n.id)) { n.start = clamp(n.start + beats, 0, pattern - snap); n.pitch = clamp(n.pitch + semis, LOW, HIGH) } }), 'nudge')
     const octave = e.shiftKey ? 12 : 1
     // Le reste du clavier est dans App.tsx.
-    if (e.ctrlKey || e.altKey) return
+    if (ctrl(e) || e.altKey) return
     if (chosen.length && e.key === 'ArrowUp') nudge(0, octave)
     else if (chosen.length && e.key === 'ArrowDown') nudge(0, -octave)
     else if (chosen.length && e.key === 'ArrowLeft') nudge(-snap, 0)

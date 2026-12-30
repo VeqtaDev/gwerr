@@ -5,6 +5,7 @@ import { tell, undoable, whisper } from '@/lib/say'
 import { addNotes, pulls, slide, spanOf, type NoteTool } from './notes'
 import { duplicateSelection, edit, editClip, editTrack, findClip, freeSlot, get, openClip, removeSelection, selectTrack, set } from './store'
 import { clamp, readTempo, uid, playedAs, type Clip, type Note, type Track } from './types'
+import { combo } from '@/lib/mac'
 
 const opened = () => findClip(get().project, get().open)
 const renew = (n: Note, by = 0): Note => ({ ...n, id: uid(), start: n.start + by })
@@ -112,7 +113,7 @@ function insert(notes: Note[]) {
 export const canPaste = (kind: 'clips' | 'notes') => board?.kind === kind
 /** Les clips se collent à la tête de lecture ou à `at`, sur la piste choisie quand ils viennent d'une seule piste. Pour des notes, `at` compte depuis le début du motif. */
 export function paste(at?: number) {
-  if (!board) return void tell('Rien à coller', 'Copie d’abord un clip ou des notes avec Ctrl C.')
+  if (!board) return void tell('Rien à coller', combo('Copie d’abord un clip ou des notes avec Ctrl C.'))
   if (board.kind === 'notes') {
     if (!opened()) return void tell('Ouvre d’abord un clip', 'Les notes copiées se collent dans le clip ouvert.')
     const same = board.from === get().open
@@ -140,7 +141,7 @@ export function paste(at?: number) {
   else tell('Aucune piste ne peut les recevoir', 'Un clip audio va sur une piste audio, des notes sur un instrument.')
 }
 export function duplicate(inNotes: boolean) {
-  if (!inNotes) return get().clips.length ? duplicateSelection() : void tell('Choisis d’abord un clip', 'Puis Ctrl B le répète juste après.')
+  if (!inNotes) return get().clips.length ? duplicateSelection() : void tell('Choisis d’abord un clip', combo('Puis Ctrl B le répète juste après.'))
   const notes = picked()
   if (notes.length) insert(notes.map((n) => renew(n, spanOf(notes, get().snap))))
 }

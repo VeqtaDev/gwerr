@@ -10,11 +10,12 @@ import { engine, native, onRefusal } from './engine'
 import { cancelled } from './explain'
 import { tidyShelf } from './preview'
 import { done, fail, tell, warn, whisper } from './say'
+import { ctrl } from '@/lib/mac'
 
 /** Les touches par lesquelles un navigateur rechargerait ou quitterait la page. */
-const RELOAD = (e: KeyboardEvent) => e.key === 'F5' || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'r')
+const RELOAD = (e: KeyboardEvent) => e.key === 'F5' || (ctrl(e) && e.shiftKey && e.key.toLowerCase() === 'r')
 /** Celles qui ouvriraient imprimer, chercher, enregistrer la page. */
-const BROWSER = (e: KeyboardEvent) => e.ctrlKey && !e.altKey && /^[spfgju]$/i.test(e.key)
+const BROWSER = (e: KeyboardEvent) => ctrl(e) && !e.altKey && /^[spfgju]$/i.test(e.key)
 
 /** Deux fenêtres écriraient l'une par-dessus l'autre : une seule tient la session, jusqu'à sa fermeture. */
 let asked = false

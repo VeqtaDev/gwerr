@@ -18,7 +18,7 @@ export const choose = async (filters: { name: string; extensions: string[] }[], 
 /** Demande où écrire ; `null` si l'utilisateur renonce. Le nom proposé est débarrassé de ce que Windows refuse. */
 export async function place(name: string, kind: string, extension: string, folder?: string): Promise<string | null> {
   const clean = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80) || 'Sans titre'
-  return native ? pickPlace({ filters: [{ name: kind, extensions: [extension] }], defaultPath: `${folder ? `${folder}\\` : ''}${clean}.${extension}` }) : placeInPage(clean, kind, extension)
+  return native ? pickPlace({ filters: [{ name: kind, extensions: [extension] }], defaultPath: `${folder ? `${folder}${folder.includes('/') ? '/' : '\\'}` : ''}${clean}.${extension}` }) : placeInPage(clean, kind, extension)
 }
 /** Le nom d'un fichier, sans dossier ni extension. */
 export const fileName = (path: string) => path.split(/[\\/]/).at(-1)!.replace(/\.\w+$/, '')

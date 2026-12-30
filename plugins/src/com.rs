@@ -1,5 +1,5 @@
 //! Les objets que Gwerr prête aux plugins : son nom, des messages, un flux d'octets, des notes, des réglages.
-use crate::host::Happening;
+use crate::kinds::Happening;
 use rtrb::{Consumer, Producer};
 use std::{
     cell::{Cell, RefCell, UnsafeCell},

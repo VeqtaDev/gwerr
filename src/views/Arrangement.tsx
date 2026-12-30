@@ -14,6 +14,7 @@ import { placePlugin } from './Plugins'
 import { DRAG } from './Library'
 import { busMenu, clipMenu, laneMenu, markerMenu, rulerMenu, trackMenu, tracksMenu } from './menus'
 import { LaneMenu } from './Toolbar'
+import { ctrl } from '@/lib/mac'
 
 export const LANE = 68
 const RULER = 30
@@ -147,7 +148,7 @@ export function Arrangement({ left, right, bottom }: { left: number; right: numb
   useEffect(() => {
     const s = scroller.current!
     const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return
+      if (!ctrl(e)) return
       e.preventDefault()
       const from = get().zoom
       const to = clamp(from * Math.exp(-e.deltaY * 0.002), 3, 240)
@@ -193,8 +194,8 @@ export function Arrangement({ left, right, bottom }: { left: number; right: numb
     if (lane) selectTrack(lane.id)
     // Ctrl sur le bord droit d'un son l'étire au lieu d'ajouter le clip au choix.
     const pulled = lane?.clips.find((c) => c.id === id)
-    const stretch = e.ctrlKey && target.dataset.edge === 'right' && !!pulled?.sample
-    const add = !stretch && (e.shiftKey || e.ctrlKey)
+    const stretch = ctrl(e) && target.dataset.edge === 'right' && !!pulled?.sample
+    const add = !stretch && (e.shiftKey || ctrl(e))
     if (!id) {
       if (!add) set({ clips: [] })
       const { x, y } = local(e)

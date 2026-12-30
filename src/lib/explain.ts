@@ -8,8 +8,8 @@ export const message = (e: unknown) => (e instanceof Error ? e.message : String(
 
 /** Ce que Windows et le navigateur disent en jargon, et ce qu'on peut y faire. */
 const PLAIN: [RegExp, string][] = [
-  [/os error (112|39)\b|QuotaExceeded|quota/i, 'Il n’y a plus de place sur le disque. Libère de l’espace, puis recommence.'],
-  [/os error (5|19)\b|NotAllowed|NoModificationAllowed/i, 'Gwerr n’a pas le droit d’écrire ou de lire à cet endroit. Choisis un autre dossier, comme Documents.'],
+  [/os error (112|39|28)\b|No space left|QuotaExceeded|quota/i, 'Il n’y a plus de place sur le disque. Libère de l’espace, puis recommence.'],
+  [/os error (5|19|13|1)\b|NotAllowed|NoModificationAllowed/i, 'Gwerr n’a pas le droit d’écrire ou de lire à cet endroit. Choisis un autre dossier, comme Documents.'],
   [/os error (32|33)\b|NoModification|InvalidState/i, 'Un autre logiciel utilise ce fichier. Ferme-le, puis recommence.'],
   [/os error (2|3)\b|NotFoundError|could not be found/i, 'Le fichier n’est plus là : il a été déplacé, renommé ou supprimé.'],
   [/os error (21|15|53|55|1167)\b/i, 'Le disque ne répond plus. Rebranche-le, puis recommence.'],

@@ -4,6 +4,7 @@ import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescripti
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { engine, type AudioSettings, type Devices } from '@/lib/engine'
 import { set, useStore } from '@/project/store'
+import { mac } from '@/lib/mac'
 
 export const change = (patch: Partial<AudioSettings>) => set((s) => ({ audio: { ...s.audio, ...patch } }))
 
@@ -47,11 +48,11 @@ export function Settings() {
         <GlassDialogTitle>Audio et MIDI</GlassDialogTitle>
         <GlassDialogDescription>Ta carte son, ta guitare, ton micro et tes claviers.</GlassDialogDescription>
         <div className="flex flex-col gap-1.5 py-1 text-left">
-          <Row label="Pilote" note={asio ? undefined : 'ASIO n’est pas inclus dans cette version de Gwerr. Une Focusrite marche déjà avec le pilote Windows.'}>
+          <Row label="Pilote" note={asio || mac ? undefined : 'ASIO n’est pas inclus dans cette version de Gwerr. Une Focusrite marche déjà avec le pilote Windows.'}>
             <GlassTabs size="sm" aria-label="Pilote audio" options={drivers.map((d) => ({ value: d.name, label: d.name === 'WASAPI' ? 'Windows' : d.name }))} value={driver?.name ?? null} onValueChange={(name) => change({ driver: name === 'WASAPI' ? null : name, input: null, output: null })} />
           </Row>
           <div className="grid grid-cols-2 gap-3 py-1.5">
-          <GlassSelect label="Sortie" className="w-full" options={options(driver?.outputs ?? [], audio.output, 'Celle de Windows')} value={audio.output ?? NONE} onValueChange={pick('output')} />
+          <GlassSelect label="Sortie" className="w-full" options={options(driver?.outputs ?? [], audio.output, mac ? 'Celle du Mac' : 'Celle de Windows')} value={audio.output ?? NONE} onValueChange={pick('output')} />
           <GlassSelect label="Entrée" className="w-full" options={options(driver?.inputs ?? [], audio.input, 'Aucune')} value={audio.input ?? NONE} onValueChange={pick('input')} />
           </div>
           <Row label="Tampon" note={devices ? `${(devices.rate / 1000).toLocaleString('fr-FR')} kHz${devices.latency > 0 ? `, retard mesuré ${Math.round(devices.latency * 1000)} ms` : ''}. Plus petit : moins de retard, mais des craquements si l’ordinateur peine.` : undefined}>

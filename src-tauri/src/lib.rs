@@ -2,7 +2,10 @@ mod audio;
 mod fonts;
 mod keyboards;
 mod plugins;
+#[cfg(windows)]
 mod uninstall;
+#[cfg(target_os = "macos")]
+mod mac;
 mod projects;
 
 use audio::{Board, Driver, Recorded, Settings};
@@ -298,7 +301,11 @@ fn context() -> tauri::Context {
 
 pub fn run() {
     // Lancé pour essayer un plugin, pas pour ouvrir une fenêtre.
-    if plugins::helper() || uninstall::asked(context) {
+    if plugins::helper() {
+        return;
+    }
+    #[cfg(windows)]
+    if uninstall::asked(context) {
         return;
     }
     let factory = sounds::factory();
@@ -319,7 +326,7 @@ pub fn run() {
         fonts: Mutex::default(),
         sounds: Mutex::new(factory.into_iter().map(|s| (s.id.clone(), Arc::new(s))).collect()),
     };
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // En premier : un deuxième Gwerr s'arrête ici, et passe sa demande à la fenêtre déjà ouverte.
         .plugin(tauri_plugin_single_instance::init(|handle, args, folder| {
             let Some(window) = handle.get_webview_window("main") else { return };
@@ -342,7 +349,11 @@ pub fn run() {
             fonts::list_fonts, fonts::load_font, fonts::import_font, fonts::keep_font, fonts::drop_font, fonts::demo, fonts::demo_stop,
             plugins::list_plugins, plugins::scan_plugins, plugins::plugin_folder, plugins::forgive_plugin, plugins::load_plugin, plugins::keep_plugins, plugins::show_plugin, plugins::hide_plugin, plugins::plugin_knobs, plugins::turn_plugin, plugins::plugin_states,
             projects::launch_file, projects::read_foreign, projects::locate_sounds, projects::project_folder, projects::list_projects, projects::save_project, projects::open_project, projects::project_preview, projects::project_bytes, projects::keep_download, projects::keep_sound
-        ])
-        .run(context())
-        .expect("Gwerr n'a pas pu démarrer");
+        ]);
+    #[cfg(target_os = "macos")]
+    let builder = mac::menu(builder);
+    builder.build(context()).expect("Gwerr n'a pas pu démarrer").run(|_handle, _event| {
+        #[cfg(target_os = "macos")]
+        mac::happened(_handle, _event);
+    });
 }

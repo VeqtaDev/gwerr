@@ -62,7 +62,7 @@ export function Live() {
   const live = (patch: Partial<{ gain: number; onAir: number | null; muted: boolean }>) => set((s) => ({ live: { ...s.live, ...patch } }))
   return (
     <section aria-label="Mode live" className="absolute inset-0 flex flex-col bg-canvas">
-      <header data-tauri-drag-region className="grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-[calc(12px+var(--window-end))] pl-3">
+      <header data-tauri-drag-region className="grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-[calc(12px+var(--window-end))] pl-[calc(12px+var(--window-start))]">
         <GlassButtonGroup aria-label="Retour" className="justify-self-start">
           <GlassButtonGroupItem onClick={() => set({ screen: 'studio' })}><HugeiconsIcon icon={ArrowLeft01Icon} />{name}</GlassButtonGroupItem>
         </GlassButtonGroup>

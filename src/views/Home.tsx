@@ -18,6 +18,7 @@ import { CommunityView } from './Community'
 import { cardMenu, currentMenu, homeMenu } from './menus'
 import { PublishDialog } from './Publish'
 import { WindowControls } from './Toolbar'
+import { combo } from '@/lib/mac'
 
 export type Mine = { path: string; modified: number; from: number; project: Project }
 const TABS = [{ value: 'mine' as const, label: 'Mes projets' }, { value: 'community' as const, label: 'Communauté' }]
@@ -128,7 +129,7 @@ export function Home() {
         {tab === 'mine' ? <Projects list={list} onPublish={setPublishing} /> : <CommunityView open={open} onPublish={() => set({ home: 'mine' })} onDownloaded={refresh} />}
       </div>
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[8] h-16" style={{ background: 'linear-gradient(var(--canvas) 8%, color-mix(in srgb, var(--canvas) 72%, transparent) 62%, transparent)' }} />
-      <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-[calc(12px+var(--window-end))] pl-3">
+      <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-[calc(12px+var(--window-end))] pl-[calc(12px+var(--window-start))]">
         <h1 data-tauri-drag-region className="flex items-center gap-2.5 pl-5 text-title font-semibold">
           <img src={logo} alt="" width={36} height={36} className="pointer-events-none" />
           Gwerr
@@ -138,7 +139,7 @@ export function Home() {
           <GlassButtonGroup aria-label="Réglages">
             {open && <AccountMenu />}
             <GlassButtonGroupItem aria-label="Audio et MIDI" title="Audio et MIDI" onClick={() => set({ settings: true })}><HugeiconsIcon icon={Settings02Icon} /></GlassButtonGroupItem>
-            <GlassButtonGroupItem aria-label="Ouvrir un fichier" title="Ouvrir un fichier (Ctrl O)" onClick={() => void openProject()}><HugeiconsIcon icon={FolderOpenIcon} /></GlassButtonGroupItem>
+            <GlassButtonGroupItem aria-label="Ouvrir un fichier" title={combo('Ouvrir un fichier (Ctrl O)')} onClick={() => void openProject()}><HugeiconsIcon icon={FolderOpenIcon} /></GlassButtonGroupItem>
           </GlassButtonGroup>
           <GlassButton material="tinted" className="bg-[#0a6fe8] text-white" icon={<HugeiconsIcon icon={Add01Icon} />} onClick={() => void replacing(() => newProject())}>Nouveau</GlassButton>
           {native && <WindowControls />}

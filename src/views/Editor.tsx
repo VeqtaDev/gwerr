@@ -16,6 +16,7 @@ import { Mixer } from './Mixer'
 import { clipMenu } from './menus'
 import { PianoRoll } from './PianoRoll'
 import { StepSequencer } from './StepSequencer'
+import { combo } from '@/lib/mac'
 
 const TABS = (kind?: string) => [
   { value: 'edit' as EditorTab, label: kind === 'drums' ? 'Séquenceur' : kind === 'audio' ? 'Audio' : 'Piano roll' },
@@ -45,7 +46,7 @@ const NO_SCALE = 'none'
 /** Ce qui transforme les notes choisies, ou la ligne choisie du séquenceur. */
 function Tools({ drums }: { drums: boolean }) {
   const { ghosts, scale, chord } = useStore()
-  const item = (label: string, keys: string, run: () => void) => <GlassMenuItem onSelect={run}>{label}{keys && <GlassMenuShortcut>{keys}</GlassMenuShortcut>}</GlassMenuItem>
+  const item = (label: string, keys: string, run: () => void) => <GlassMenuItem onSelect={run}>{label}{keys && <GlassMenuShortcut>{combo(keys)}</GlassMenuShortcut>}</GlassMenuItem>
   return (
     <GlassMenu>
       <GlassButtonGroup aria-label="Outils">

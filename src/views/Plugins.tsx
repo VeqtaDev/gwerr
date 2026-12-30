@@ -14,11 +14,14 @@ import { addEffect, addFolder, addInstrument, dropFolder, moveEffect, readShelf,
 import { get } from '@/project/store'
 import { useTask } from '@/project/tasks'
 import { formatPercent, type Plug, type Track } from '@/project/types'
+import { mac } from '@/lib/mac'
 
-const NOWHERE = 'Les plugins VST marchent dans l’application Windows, pas dans le navigateur.'
+/** L'hôte VST n'existe que pour Windows. */
+const usable = native && !mac
+const NOWHERE = 'Les plugins VST marchent dans l’application Windows, pas dans le navigateur ni sur Mac.'
 /** Ce qui l'empêche de jouer, en deux mots et en une phrase. */
 const trouble = (c: Condition | undefined): [string, string] | null =>
-  !native ? ['Muet ici', NOWHERE] : c === 'absent' ? ['Introuvable', 'Ce plugin n’est pas sur ce PC. Installe-le, puis cherche-le ; ses réglages sont gardés.'] : typeof c === 'object' ? ['En panne', c.problem] : null
+  !usable ? ['Muet ici', NOWHERE] : c === 'absent' ? ['Introuvable', 'Ce plugin n’est pas sur ce PC. Installe-le, puis cherche-le ; ses réglages sont gardés.'] : typeof c === 'object' ? ['En panne', c.problem] : null
 
 const fix = (p: Plug, c: Condition | undefined) => (c === 'absent' ? scan() : reopen(p))
 
@@ -30,7 +33,7 @@ function plugMenu(e: MouseEvent, p: Plug, channel: Channel, at: number, count: n
   openMenu(e, [
     { label: 'Ouvrir', off: !open, run: () => showPlug(p) },
     at >= 0 && { label: 'En service', on: p.on, run: () => switchPlug(p.id) },
-    !!trouble(condition) && native && { label: condition === 'absent' ? 'Le chercher' : 'Réessayer', run: () => fix(p, condition) },
+    !!trouble(condition) && usable && { label: condition === 'absent' ? 'Le chercher' : 'Réessayer', run: () => fix(p, condition) },
     '-',
     at >= 0 && { label: 'Monter', off: at === 0, run: () => moveEffect(c, p.id, -1) },
     at >= 0 && { label: 'Descendre', off: at === count - 1, run: () => moveEffect(c, p.id, 1) },
@@ -43,7 +46,7 @@ function plugMenu(e: MouseEvent, p: Plug, channel: Channel, at: number, count: n
 function PlugRow({ plug, channel, at = -1, count = 0 }: { plug: Plug; channel: Channel; /** Sa place parmi les effets ; −1 : c'est l'instrument. */ at?: number; count?: number }) {
   const condition = useRack((s) => s.slots[plug.id])
   const wrong = trouble(condition)
-  const opening = native && (condition === 'opening' || !condition)
+  const opening = usable && (condition === 'opening' || !condition)
   return (
     <li onContextMenu={(e) => plugMenu(e, plug, channel, at, count, condition)} className="flex flex-col rounded-xl bg-fill">
       <div className="flex h-9 items-center gap-0.5 pr-1 pl-1">
@@ -62,7 +65,7 @@ function PlugRow({ plug, channel, at = -1, count = 0 }: { plug: Plug; channel: C
       {wrong && (
         <div className="flex items-end gap-2 px-2.5 pb-2 text-sub text-label-2">
           <p className="flex-1">{wrong[1]}</p>
-          {native && <button type="button" onClick={() => fix(plug, condition)} className="shrink-0 rounded-full px-2 py-0.5 font-medium text-accent hover:bg-fill-strong">{condition === 'absent' ? 'Chercher' : 'Réessayer'}</button>}
+          {usable && <button type="button" onClick={() => fix(plug, condition)} className="shrink-0 rounded-full px-2 py-0.5 font-medium text-accent hover:bg-fill-strong">{condition === 'absent' ? 'Chercher' : 'Réessayer'}</button>}
         </div>
       )}
     </li>
@@ -126,8 +129,8 @@ export function PluginPicker() {
     <GlassDialog open={!!picking} onOpenChange={(o: boolean) => { if (!o) close() }}>
       <GlassDialogContent className="w-[min(460px,calc(100vw-2rem))]!">
         <GlassDialogTitle>{places ? 'Dossiers des plugins' : effect ? 'Ajouter un effet' : 'Choisir un instrument'}</GlassDialogTitle>
-        <GlassDialogDescription>{!native ? NOWHERE : places ? 'Gwerr cherche les VST3 dans ces dossiers.' : effect ? 'Il traitera le son avant l’égaliseur.' : 'Il jouera les notes de la piste.'}</GlassDialogDescription>
-        {native && !places && (
+        <GlassDialogDescription>{!usable ? NOWHERE : places ? 'Gwerr cherche les VST3 dans ces dossiers.' : effect ? 'Il traitera le son avant l’égaliseur.' : 'Il jouera les notes de la piste.'}</GlassDialogDescription>
+        {usable && !places && (
           <div className="flex flex-col gap-2 text-left text-[13px]">
             <label className="flex h-9 items-center gap-2 rounded-full bg-fill px-3 focus-within:outline-2 focus-within:outline-[var(--focus)]">
               <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} className="opacity-60" />
@@ -150,7 +153,7 @@ export function PluginPicker() {
             </ul>
           </div>
         )}
-        {native && places && (
+        {usable && places && (
           <ul className="flex flex-col gap-1 text-left text-[13px]">
             {shelf?.folders.map(([path, own]) => (
               <li key={path} className="flex h-9 items-center gap-2 rounded-xl bg-fill pr-1.5 pl-3">
@@ -166,14 +169,14 @@ export function PluginPicker() {
             )}
           </ul>
         )}
-        {native && (
+        {usable && (
           <div className="flex justify-center gap-1 text-[13px] font-medium text-accent">
             <button type="button" disabled={busy} onClick={() => void scan(places)} className="rounded-full px-2.5 py-1 hover:bg-fill disabled:opacity-50">{busy ? 'Recherche…' : places ? 'Tout revérifier' : 'Chercher les nouveaux'}</button>
             {places ? <button type="button" disabled={busy} onClick={() => void addFolder()} className="rounded-full px-2.5 py-1 hover:bg-fill disabled:opacity-50">Ajouter un dossier…</button> : <button type="button" onClick={() => setPlaces(true)} className="rounded-full px-2.5 py-1 hover:bg-fill">Dossiers…</button>}
           </div>
         )}
         <GlassDialogFooter>
-          {places ? <GlassButton size="lg" onClick={() => setPlaces(false)}>Retour</GlassButton> : <GlassDialogClose>{native ? 'Annuler' : 'Compris'}</GlassDialogClose>}
+          {places ? <GlassButton size="lg" onClick={() => setPlaces(false)}>Retour</GlassButton> : <GlassDialogClose>{usable ? 'Annuler' : 'Compris'}</GlassDialogClose>}
         </GlassDialogFooter>
       </GlassDialogContent>
     </GlassDialog>

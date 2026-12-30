@@ -24,22 +24,24 @@ import { SignInDialog } from '@/views/Publish'
 import { Settings } from '@/views/Settings'
 import { Shortcuts } from '@/views/Shortcuts'
 import { COMMANDS, Toolbar, WindowFrame } from '@/views/Toolbar'
+import { ctrl, letter, macApp, system } from '@/lib/mac'
 
 const LIBRARY = 236
 const INSPECTOR = 272
 const EDGE = 8
 
 function shortcut(e: KeyboardEvent): (() => void) | undefined {
-  const key = e.key.toLowerCase()
+  const key = letter(e)
   const screen = get().screen
+  if (system(e)) return
   // Hors du studio, seuls restent ouvrir, créer, et lire en direct.
-  if (screen !== 'studio') return e.ctrlKey && key === 'o' ? COMMANDS.open : e.ctrlKey && key === 'n' ? COMMANDS.new : screen === 'live' && key === ' ' ? togglePlay : undefined
+  if (screen !== 'studio') return ctrl(e) && key === 'o' ? COMMANDS.open : ctrl(e) && key === 'n' ? COMMANDS.new : screen === 'live' && key === ' ' ? togglePlay : undefined
   // AltGr compte comme Ctrl + Alt : il sert à écrire, pas à commander.
-  if (e.ctrlKey && e.altKey) return
+  if (ctrl(e) && e.altKey) return
   const digit = /^Digit([1-9])$/.exec(e.code)?.[1]
   // Le piano roll et le séquenceur prennent pour eux copier, coller, dupliquer.
   const notes = !!(e.target as HTMLElement).closest('[data-roll]')
-  if (e.ctrlKey || e.metaKey) {
+  if (ctrl(e)) {
     if (digit) return () => ed.toggleTrack(Number(digit) - 1, 'solo')
     if (e.shiftKey) return { s: COMMANDS.saveAs, z: redo, arrowleft: () => ed.applyTool(rotate(-1)), arrowright: () => ed.applyTool(rotate(1)) }[key]
     return {
@@ -144,7 +146,7 @@ export function App() {
       <SignInDialog />
       {/* `gather` ferait pencher toute la page à chaque message : trop pour un outil où l’on travaille (HIG, Motion). */}
       <GlassToaster side="bottom" align="center" gather={false} title="Notifications" labels={{ less: 'Réduire', clear: 'Tout effacer' }} />
-      {native && <WindowFrame />}
+      {native && !macApp && <WindowFrame />}
     </main>
   )
 }

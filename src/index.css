@@ -161,7 +161,9 @@ input { user-select: text; }
 
 /* Installée depuis le navigateur, l'interface va jusqu'en haut de la fenêtre : elle laisse la place aux boutons du système,
    et se déplace par son en-tête. Dans Tauri, `--window-end` vaut zéro. */
-:root { --window-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+:root { --window-start: 0px; --window-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+/* Les boutons rouge, orange et vert de macOS. */
+:root[data-mac] { --window-start: 72px; }
 @media (display-mode: window-controls-overlay) {
   [data-tauri-drag-region] { app-region: drag; }
   button, input, label, [role='group'], [role='radiogroup'] { app-region: no-drag; }

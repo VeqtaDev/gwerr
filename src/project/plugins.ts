@@ -10,6 +10,7 @@ import { blankTrack } from './presets'
 import { addTrack, edit, editBus, editTrack, get, keepSoon, resend, set, useStore } from './store'
 import { task, useTask } from './tasks'
 import { uid, type Plug, type Project } from './types'
+import { mac } from '@/lib/mac'
 
 /** `absent` : rien de tel sur ce PC. Une phrase : pourquoi il ne s'ouvre pas. */
 export type Condition = 'opening' | 'open' | 'absent' | { problem: string }
@@ -30,7 +31,7 @@ const mark = (id: string, now: Condition) => useRack.setState((s) => ({ slots: {
 /* ---------- La liste ---------- */
 
 export async function readShelf() {
-  if (!native || rack().shelf) return
+  if (!native || mac || rack().shelf) return
   await engine.plugins.list().then((shelf) => useRack.setState({ shelf })).catch((e) => fail('La liste des plugins ne s’ouvre pas', e))
 }
 export async function scan(again = false) {

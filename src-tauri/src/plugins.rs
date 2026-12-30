@@ -15,7 +15,6 @@ use std::{
     collections::{BTreeMap, HashMap},
     fs,
     io::Read,
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     rc::Rc,
@@ -49,9 +48,15 @@ pub fn helper() -> bool {
 
 /// Lance ce processus et lit sa réponse ; un plantage ou un silence trop long devient une phrase.
 fn ask<T: for<'a> Deserialize<'a>>(args: &[&str], patience: Duration) -> Result<T, String> {
-    const NO_WINDOW: u32 = 0x0800_0000;
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    let mut child = Command::new(me).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(NO_WINDOW).spawn().map_err(|e| format!("Impossible de vérifier ce plugin : {e}"))?;
+    let mut command = Command::new(me);
+    command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        const NO_WINDOW: u32 = 0x0800_0000;
+        std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
+    }
+    let mut child = command.spawn().map_err(|e| format!("Impossible de vérifier ce plugin : {e}"))?;
     let mut out = child.stdout.take().unwrap();
     let (done, heard) = mpsc::channel();
     std::thread::spawn(move || {
@@ -347,7 +352,11 @@ pub async fn keep_plugins(handle: AppHandle, ids: Vec<String>) -> Result<(), Str
 pub async fn show_plugin(handle: AppHandle, id: String, title: String) -> Result<bool, String> {
     work(move || {
         let window = handle.get_webview_window("main").ok_or("La fenêtre de Gwerr n'est plus là.")?;
-        let (owner, dark) = (window.hwnd().map_err(|e| e.to_string())?.0 as isize, window.theme().is_ok_and(|t| t == Theme::Dark));
+        #[cfg(windows)]
+        let owner = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        #[cfg(not(windows))]
+        let owner = 0;
+        let dark = window.theme().is_ok_and(|t| t == Theme::Dark);
         let shown = on_main(&handle, move || live(&id).map(|p| p.show(owner, &title, dark)))?.ok_or("Ce plugin n'est pas ouvert.")?;
         if shown {
             handle.state::<App>().rack.shown.store(true, Relaxed);

@@ -15,6 +15,7 @@ import { edit, get, redo, set, splitAt, undo, useStore } from '@/project/store'
 import { useTask } from '@/project/tasks'
 import { positionMenu, toolbarMenu } from './menus'
 import { clamp, formatBeat, type Param } from '@/project/types'
+import { combo, macApp } from '@/lib/mac'
 
 /** Quitter l'écran arrête la prise, et la garde. */
 const stopRecordingFirst = (next: () => void) => void (get().recording ? stopRecording().then(next) : next())
@@ -64,7 +65,7 @@ function Menu() {
   const item = (label: string, keys: string, run: () => void, disabled = false) => (
     <GlassMenuItem onSelect={run} disabled={disabled}>
       {label}
-      {keys && <GlassMenuShortcut>{keys}</GlassMenuShortcut>}
+      {keys && <GlassMenuShortcut>{combo(keys)}</GlassMenuShortcut>}
     </GlassMenuItem>
   )
   return (
@@ -205,15 +206,15 @@ export function Toolbar() {
   const busy = useTask((s) => !!s.task)
   const { library, inspector, editor, only, typing } = useStore()
   return (
-    <header data-tauri-drag-region onContextMenu={toolbarMenu} className="absolute inset-x-0 top-0 z-30 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-[calc(12px+var(--window-end))] pl-3">
+    <header data-tauri-drag-region onContextMenu={toolbarMenu} className="absolute inset-x-0 top-0 z-30 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-[calc(12px+var(--window-end))] pl-[calc(12px+var(--window-start))]">
       <div data-tauri-drag-region className="flex min-w-0 items-center gap-2">
         <GlassButtonGroup aria-label="Navigation">
           <GlassButtonGroupItem aria-label="Accueil" title="Accueil" onClick={COMMANDS.home}><HugeiconsIcon icon={Home01Icon} /></GlassButtonGroupItem>
         </GlassButtonGroup>
         <Menu />
         <div className="max-[1380px]:hidden"><GlassButtonGroup aria-label="Historique">
-          <GlassButtonGroupItem aria-label="Annuler" title="Annuler (Ctrl Z)" disabled={!canUndo} onClick={() => undo()}><HugeiconsIcon icon={Undo02Icon} /></GlassButtonGroupItem>
-          <GlassButtonGroupItem aria-label="Rétablir" title="Rétablir (Ctrl Maj Z)" disabled={!canRedo} onClick={redo}><HugeiconsIcon icon={Redo02Icon} /></GlassButtonGroupItem>
+          <GlassButtonGroupItem aria-label="Annuler" title={combo('Annuler (Ctrl Z)')} disabled={!canUndo} onClick={() => undo()}><HugeiconsIcon icon={Undo02Icon} /></GlassButtonGroupItem>
+          <GlassButtonGroupItem aria-label="Rétablir" title={combo('Rétablir (Ctrl Maj Z)')} disabled={!canRedo} onClick={redo}><HugeiconsIcon icon={Redo02Icon} /></GlassButtonGroupItem>
         </GlassButtonGroup></div>
       </div>
       <div className="flex items-center gap-2">
@@ -225,7 +226,7 @@ export function Toolbar() {
           <Toggle on={looping} label="Lecture en boucle (C)" onClick={COMMANDS.loop}><HugeiconsIcon icon={RepeatIcon} /></Toggle>
           <Toggle on={only} spare label="N’écouter que le clip ouvert (L)" onClick={ed.toggleOnly}><HugeiconsIcon icon={RepeatOne01Icon} /></Toggle>
           <Toggle on={metronome} label="Métronome (K)" onClick={COMMANDS.metronome}><HugeiconsIcon icon={MetronomeIcon} /></Toggle>
-          <Toggle on={typing} spare label="Jouer au clavier de l’ordinateur (Ctrl T)" onClick={toggleTyping}><HugeiconsIcon icon={KeyboardIcon} /></Toggle>
+          <Toggle on={typing} spare label={combo('Jouer au clavier de l’ordinateur (Ctrl T)')} onClick={toggleTyping}><HugeiconsIcon icon={KeyboardIcon} /></Toggle>
         </GlassButtonGroup>
         <Readout />
       </div>
@@ -238,7 +239,7 @@ export function Toolbar() {
         <div className="max-[1260px]:hidden"><GlassButtonGroup aria-label="Diffusion">
           <GlassButtonGroupItem aria-label="Mode live" title="Mode live" aria-pressed={onAir} onClick={COMMANDS.live} className={onAir ? 'text-[var(--red)]' : ''}><HugeiconsIcon icon={LiveStreaming02Icon} /></GlassButtonGroupItem>
         </GlassButtonGroup></div>
-        <GlassActionButton material="tinted" className="bg-[#0a6fe8] text-white" pendingLabel="Export…" successLabel="Exporté" resetAfter={2500} icon={<HugeiconsIcon icon={Download04Icon} />} onAction={exportWav} disabled={busy} title="Exporter en WAV (Ctrl R)">Exporter</GlassActionButton>
+        <GlassActionButton material="tinted" className="bg-[#0a6fe8] text-white" pendingLabel="Export…" successLabel="Exporté" resetAfter={2500} icon={<HugeiconsIcon icon={Download04Icon} />} onAction={exportWav} disabled={busy} title={combo('Exporter en WAV (Ctrl R)')}>Exporter</GlassActionButton>
         {native && <WindowControls />}
       </div>
     </header>
@@ -247,6 +248,9 @@ export function Toolbar() {
 
 /** Les boutons de fenêtre de Windows, à leur place habituelle. */
 export function WindowControls() {
+  return macApp ? null : <OwnControls />
+}
+function OwnControls() {
   const w = getCurrentWindow()
   const [full, setFull] = useState(false)
   useEffect(() => {

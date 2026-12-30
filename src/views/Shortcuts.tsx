@@ -1,5 +1,6 @@
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { set, useStore } from '@/project/store'
+import { combo } from '@/lib/mac'
 
 const GROUPS: [string, [string, string][]][] = [
   ['Lecture', [
@@ -46,7 +47,7 @@ export function Shortcuts() {
               <dl>
                 {rows.map(([keys, what]) => (
                   <div key={keys + what} className="flex items-baseline justify-between gap-4 py-[3px] text-[13px]">
-                    <dt className="order-2 shrink-0 font-medium tabular-nums">{keys}</dt>
+                    <dt className="order-2 shrink-0 font-medium tabular-nums">{combo(keys)}</dt>
                     <dd className="opacity-70">{what}</dd>
                   </div>
                 ))}

@@ -8,6 +8,7 @@ import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescripti
 import { GlassMenu, GlassMenuItem, GlassMenuSeparator, GlassMenuShortcut, GlassMenuSub, GlassMenuSubContent, GlassMenuSubTrigger } from '@/components/liquid-glass/glass-menu'
 import { surfaceCard } from '@/components/liquid-glass/glass-popup'
 import { usePanelDark } from '@/components/liquid-glass/glass-surface'
+import { combo } from '@/lib/mac'
 
 export type Entry = '-' | {
   label: string
@@ -58,7 +59,7 @@ function Rows({ items }: { items: Entry[] }) {
       <GlassMenuItem key={i} value={`${i}`} label={x.label} disabled={x.off} destructive={x.danger} onSelect={() => void x.run?.()} className={ROW} {...(x.on === undefined ? {} : { 'aria-label': `${x.label}${x.on ? ', choisi' : ''}` })}>
         {mark}
         {x.label}
-        {x.keys && <GlassMenuShortcut className="text-[12px]!">{x.keys}</GlassMenuShortcut>}
+        {x.keys && <GlassMenuShortcut className="text-[12px]!">{combo(x.keys)}</GlassMenuShortcut>}
       </GlassMenuItem>
     )
   })
