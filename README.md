@@ -35,7 +35,19 @@ Moteur audio en Rust, interface de verre, pour Windows et Mac.
 
 Un projet tient dans un seul fichier `.gwerr`, avec tous ses sons : on l'envoie, il s'ouvre ailleurs.
 
-## Le lancer
+## Télécharger
+
+| | |
+|---|---|
+| **Windows 10 et 11** | [Gwerr-0.3.2-Windows.exe](https://github.com/VeqtaDev/gwerr/releases/download/v0.3.2/Gwerr-0.3.2-Windows.exe) |
+| **Mac à puce Apple**, macOS 13 ou plus | [Gwerr-0.3.2-Mac.dmg](https://github.com/VeqtaDev/gwerr/releases/download/v0.3.2/Gwerr-0.3.2-Mac.dmg) |
+
+Gwerr n'est pas encore signé, alors le système demande confirmation au premier lancement :
+
+- **Windows** : « Informations complémentaires », puis « Exécuter quand même ». Si le Contrôle intelligent des applications est actif, il peut le bloquer sans proposer ce choix.
+- **Mac** : Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ».
+
+## Le compiler
 
 Il faut [Node.js](https://nodejs.org) 24, [Rust](https://rustup.rs) et [Git LFS](https://git-lfs.com). Sous Windows, ajoute les outils C++ de Visual Studio ; sur un Mac, ceux de Xcode.
 
